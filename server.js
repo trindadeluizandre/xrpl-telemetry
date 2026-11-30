@@ -768,7 +768,10 @@ function avaliarCvdEAbsorcao(midPrice) {
     }
 
     const totalVol60s = buyVol60s + sellVol60s;
-    const vpinProxy60s = totalVol60s > 0 ? (Math.abs(buyVol60s - sellVol60s) / totalVol60s) * 100 : 0;
+    const minVpinVolRlusd = 150;
+    const vpinProxy60s = totalVol60s >= minVpinVolRlusd
+        ? (Math.abs(buyVol60s - sellVol60s) / totalVol60s) * 100
+        : (totalVol60s > 0 ? ((Math.abs(buyVol60s - sellVol60s) / minVpinVolRlusd) * 100) : 0);
     const cvdSlope = cvd30s - cvdPrev30s;
 
     const price60sAgoObj = midPriceHistory.find(pt => now - pt.ts <= WINDOW_60S_MS) || midPriceHistory[0];
@@ -961,35 +964,54 @@ function avaliarRadarExaustaoCorredor({
 
     const breakoutBufferPct = 0.03;
     let extendingLeg = null;
+    let continuationTrigger = null;
 
     const canEvaluateBreakout = pivotState.lastPivotCandle5mStartMs === null ||
         current5mStartMs > pivotState.lastPivotCandle5mStartMs;
 
     if (canEvaluateBreakout && pivotState.seeking === "BOTTOM" && pivotState.lastPivotPrice && pivotState.lastPivotPrice > 0) {
-        const brokeAboveTop = midPrice > pivotState.lastPivotPrice * (1 + breakoutBufferPct / 100);
+        const brokenTopLine = pivotState.lastPivotPrice;
+        const brokeAboveTop = midPrice > brokenTopLine * (1 + breakoutBufferPct / 100);
         if (brokeAboveTop) {
             const prevBottomSwing = dailySwings.find(s => s.kind === "FUNDO");
-            if (prevBottomSwing && Number(prevBottomSwing.price) > 0) {
-                pivotState.lastPivotKind = "FUNDO";
-                pivotState.lastPivotPrice = Number(prevBottomSwing.price);
-            }
-            pivotState.candidateHigh = Math.max(pivotState.candidateHigh || midPrice, midPrice);
+            const reanchoredBottom = (prevBottomSwing && Number(prevBottomSwing.price) > 0)
+                ? Number(prevBottomSwing.price)
+                : Math.min(pivotState.candidateLow || midPrice, midPrice);
+            pivotState.lastPivotKind = "FUNDO";
+            pivotState.lastPivotPrice = reanchoredBottom;
             pivotState.lastPivotCandle5mStartMs = current5mStartMs;
+            pivotState.candidateHigh = Math.max(pivotState.candidateHigh || midPrice, midPrice);
             pivotState.seeking = "TOP";
             extendingLeg = "TOP";
+            continuationTrigger = {
+                active: true,
+                side: "TOP",
+                brokenLinePrice: brokenTopLine,
+                reanchoredOriginPrice: reanchoredBottom,
+                reason: `Rompimento da última resistência registrada ($${brokenTopLine.toFixed(5)}) — alta em extensão`
+            };
         }
     } else if (canEvaluateBreakout && pivotState.seeking === "TOP" && pivotState.lastPivotPrice && pivotState.lastPivotPrice > 0) {
-        const brokeBelowBottom = midPrice < pivotState.lastPivotPrice * (1 - breakoutBufferPct / 100);
+        const brokenBottomLine = pivotState.lastPivotPrice;
+        const brokeBelowBottom = midPrice < brokenBottomLine * (1 - breakoutBufferPct / 100);
         if (brokeBelowBottom) {
             const prevTopSwing = dailySwings.find(s => s.kind === "TOPO");
-            if (prevTopSwing && Number(prevTopSwing.price) > 0) {
-                pivotState.lastPivotKind = "TOPO";
-                pivotState.lastPivotPrice = Number(prevTopSwing.price);
-            }
-            pivotState.candidateLow = Math.min(pivotState.candidateLow || midPrice, midPrice);
+            const reanchoredTop = (prevTopSwing && Number(prevTopSwing.price) > 0)
+                ? Number(prevTopSwing.price)
+                : Math.max(pivotState.candidateHigh || midPrice, midPrice);
+            pivotState.lastPivotKind = "TOPO";
+            pivotState.lastPivotPrice = reanchoredTop;
             pivotState.lastPivotCandle5mStartMs = current5mStartMs;
+            pivotState.candidateLow = Math.min(pivotState.candidateLow || midPrice, midPrice);
             pivotState.seeking = "BOTTOM";
             extendingLeg = "BOTTOM";
+            continuationTrigger = {
+                active: true,
+                side: "BOTTOM",
+                brokenLinePrice: brokenBottomLine,
+                reanchoredOriginPrice: reanchoredTop,
+                reason: `Rompimento do último suporte registrado ($${brokenBottomLine.toFixed(5)}) — queda em extensão`
+            };
         }
     }
 
@@ -1000,14 +1022,30 @@ function avaliarRadarExaustaoCorredor({
         pivotState.candidateLow = midPrice;
     }
 
-    const baseRefPrice = pivotState.lastPivotPrice || midPrice;
+    const isInitialAny = pivotState.seeking === "ANY";
+    const corridorSpanPct = pivotState.candidateLow > 0
+        ? ((pivotState.candidateHigh - pivotState.candidateLow) / pivotState.candidateLow) * 100
+        : 0;
+
+    const effectiveBottomAnchor = isInitialAny
+        ? pivotState.candidateLow
+        : (pivotState.lastPivotPrice || pivotState.candidateLow || midPrice);
+    const effectiveTopAnchor = isInitialAny
+        ? pivotState.candidateHigh
+        : (pivotState.lastPivotPrice || pivotState.candidateHigh || midPrice);
+
+    const baseRefPrice = isInitialAny
+        ? (Math.abs(midPrice - pivotState.candidateLow) >= Math.abs(pivotState.candidateHigh - midPrice)
+            ? pivotState.candidateLow
+            : pivotState.candidateHigh)
+        : (pivotState.lastPivotPrice || midPrice);
     const moveFromLastPivotPct = baseRefPrice > 0 ? ((midPrice - baseRefPrice) / baseRefPrice) * 100 : 0;
 
-    const candidateGainFromBottomPct = baseRefPrice > 0
-        ? ((pivotState.candidateHigh - baseRefPrice) / baseRefPrice) * 100
+    const candidateGainFromBottomPct = effectiveBottomAnchor > 0
+        ? ((pivotState.candidateHigh - effectiveBottomAnchor) / effectiveBottomAnchor) * 100
         : 0;
-    const candidateDropFromTopPct = baseRefPrice > 0
-        ? ((pivotState.candidateLow - baseRefPrice) / baseRefPrice) * 100
+    const candidateDropFromTopPct = effectiveTopAnchor > 0
+        ? ((pivotState.candidateLow - effectiveTopAnchor) / effectiveTopAnchor) * 100
         : 0;
 
     const pullbackFromHighPct = pivotState.candidateHigh > 0
@@ -1216,16 +1254,17 @@ function avaliarRadarExaustaoCorredor({
     const nearAskWall = Boolean(liquidityWalls?.askWall?.isNear);
     const nearBidWall = Boolean(liquidityWalls?.bidWall?.isNear);
 
-    // Trava direcional: so avalia exaustao de TOPO em perna de alta e exaustao de FUNDO em perna de queda
-    const minPreLegPct = Math.max(0.25, minLegPct * 0.5);
+    // Trava direcional: avalia exaustao de TOPO em perna de alta e de FUNDO em perna de queda (inclusive durante ANY)
+    const minPreLegPct = Math.max(0.20, minLegPct * 0.45);
+    const corridorMidPrice = (pivotState.candidateHigh + pivotState.candidateLow) / 2;
     const allowTopPreExhaustion = pivotState.seeking !== "BOTTOM" &&
         (pivotState.seeking === "TOP"
             ? candidateGainFromBottomPct >= minPreLegPct
-            : activeLegMovePct >= minPreLegPct);
+            : (candidateGainFromBottomPct >= minPreLegPct && midPrice >= corridorMidPrice));
     const allowBottomPreExhaustion = pivotState.seeking !== "TOP" &&
         (pivotState.seeking === "BOTTOM"
             ? Math.abs(candidateDropFromTopPct) >= minPreLegPct
-            : activeLegMovePct <= -minPreLegPct);
+            : (Math.abs(candidateDropFromTopPct) >= minPreLegPct && midPrice <= corridorMidPrice));
 
     const minStaircaseCandles = Math.max(2, (minCandles5m || 3) - 1);
     const hasStaircaseMaturity = candles5mElapsed >= minStaircaseCandles;
@@ -1260,17 +1299,78 @@ function avaliarRadarExaustaoCorredor({
     const bottomPreExhaustionPct = Math.min(100, Math.round(bottomPrePts));
     const preExhaustionPct = Math.max(topPreExhaustionPct, bottomPreExhaustionPct);
     const preExhaustionSide = preExhaustionPct === 0 || topPreExhaustionPct === bottomPreExhaustionPct
-        ? (pivotState.seeking === "TOP" ? "TOP" : (pivotState.seeking === "BOTTOM" ? "BOTTOM" : "NEUTRAL"))
+        ? (pivotState.seeking === "TOP" ? "TOP" : (pivotState.seeking === "BOTTOM" ? "BOTTOM" : (midPrice >= corridorMidPrice ? "TOP" : "BOTTOM")))
         : (topPreExhaustionPct > bottomPreExhaustionPct ? "TOP" : "BOTTOM");
 
-    let earlyWarningState = "TREND_ACTIVE";
-    let plainExplanation = pivotState.seeking === "TOP"
-        ? "Perna de alta em andamento sem sinais fortes de exaustao no topo."
+    const topTriggerPrice = Number((pivotState.candidateHigh * (1 - confirmPct / 100)).toFixed(5));
+    const bottomTriggerPrice = Number((pivotState.candidateLow * (1 + confirmPct / 100)).toFixed(5));
+    const activeTrailingStopPrice = pivotState.seeking === "TOP"
+        ? topTriggerPrice
         : (pivotState.seeking === "BOTTOM"
-            ? "Perna de queda em andamento sem sinais fortes de repique de fundo."
-            : "Movimento em andamento sem sinais fortes de cansaco imediato.");
+            ? bottomTriggerPrice
+            : (preExhaustionSide === "TOP" ? topTriggerPrice : bottomTriggerPrice));
 
-    if (confirmed && rawCandidate === "SELL_REVERSAL_EXHAUSTION") {
+    // Régua Unidirecional Resetável por Perna (0% = Origem -> 100% = Exaustão/Reversão da Ponta Ativa)
+    const rulerDirection = pivotState.seeking === "BOTTOM"
+        ? "DOWN"
+        : (pivotState.seeking === "TOP" ? "UP" : (midPrice >= corridorMidPrice ? "UP" : "DOWN"));
+    const rulerOriginPrice = rulerDirection === "UP" ? effectiveBottomAnchor : effectiveTopAnchor;
+    const rulerTargetPrice = rulerDirection === "UP"
+        ? Math.max(pivotState.candidateHigh, rulerOriginPrice * (1 + minLegPct / 100))
+        : Math.min(pivotState.candidateLow, rulerOriginPrice * (1 - minLegPct / 100));
+    const rulerSpan = Math.abs(rulerTargetPrice - rulerOriginPrice);
+    const rawRulerTravelPct = rulerSpan > 0
+        ? (rulerDirection === "UP"
+            ? ((midPrice - rulerOriginPrice) / rulerSpan) * 100
+            : ((rulerOriginPrice - midPrice) / rulerSpan) * 100)
+        : 0;
+    const clampedTravelPct = Math.max(0, Math.min(100, rawRulerTravelPct));
+    const rulerProgressPct = confirmed
+        ? 100
+        : Math.max(0, Math.min(100, Math.round(Math.max(clampedTravelPct, preExhaustionPct * 0.92))));
+
+    let rulerStage = "IGNICAO_PERNA";
+    if (rulerProgressPct < 15) rulerStage = "ORIGEM_PIVO";
+    else if (rulerProgressPct < 35) rulerStage = "IGNICAO_PERNA";
+    else if (rulerProgressPct < 65) rulerStage = "CRUZAMENTO_MEDIAS";
+    else if (rulerProgressPct < 85) rulerStage = "IMPULSO_PRE_EXAUSTAO";
+    else rulerStage = "ZONA_EXAUSTAO_REVERSAO";
+
+    const projectPriceOnRuler = (p) => {
+        if (!Number.isFinite(Number(p)) || Number(p) <= 0 || rulerSpan <= 0) return null;
+        const pct = rulerDirection === "UP"
+            ? ((Number(p) - rulerOriginPrice) / rulerSpan) * 100
+            : ((rulerOriginPrice - Number(p)) / rulerSpan) * 100;
+        return Math.max(0, Math.min(100, Math.round(pct)));
+    };
+
+    const nearestSrLabel = srVol.nearestLevel?.label || "S/R";
+    const nearestSrPrice = (nearestSrLabel === "VWAP" && vwapAtual > 0) ? null : (srVol.nearestLevel?.price || null);
+
+    const rulerMarkers = [
+        { key: "VWAP", label: "VWAP", price: vwapAtual > 0 ? vwapAtual : null, pct: projectPriceOnRuler(vwapAtual), color: "#bc8cff" },
+        { key: "GATILHO", label: "Gatilho", price: activeTrailingStopPrice, pct: projectPriceOnRuler(activeTrailingStopPrice), color: "#ff9f1c" },
+        { key: "SR", label: nearestSrLabel, price: nearestSrPrice, pct: projectPriceOnRuler(nearestSrPrice), color: "#ffd166" },
+        { key: "BID_WALL", label: "BidWall", price: liquidityWalls?.bidWall?.price || null, pct: projectPriceOnRuler(liquidityWalls?.bidWall?.price), color: "#ff4d6d" },
+        { key: "ASK_WALL", label: "AskWall", price: liquidityWalls?.askWall?.price || null, pct: projectPriceOnRuler(liquidityWalls?.askWall?.price), color: "#00e676" }
+    ].filter(m => m.price !== null && m.pct !== null);
+
+    const isMarkerCrossed = (m) => rulerDirection === "UP"
+        ? midPrice >= Number(m.price)
+        : midPrice <= Number(m.price);
+
+    const crossedMarkers = rulerMarkers.filter(isMarkerCrossed).map(m => m.label);
+    const aheadMarkers = rulerMarkers.filter(m => !isMarkerCrossed(m)).map(m => m.label);
+
+    let earlyWarningState = "TREND_ACTIVE";
+    let plainExplanation = rulerDirection === "UP"
+        ? `Perna de alta na etapa ${rulerStage} (${rulerProgressPct}% da trilha) — comprando força.`
+        : `Perna de queda na etapa ${rulerStage} (${rulerProgressPct}% da trilha) — pressão vendedora ativa.`;
+
+    if (continuationTrigger?.active) {
+        earlyWarningState = "TREND_CONTINUATION_BREAKOUT";
+        plainExplanation = continuationTrigger.reason;
+    } else if (confirmed && rawCandidate === "SELL_REVERSAL_EXHAUSTION") {
         earlyWarningState = "CONFIRMED_TOP_REVERSAL";
         plainExplanation = "Topo de exaustao confirmado: pressao compradora esgotou e fluxo virou para venda.";
         pivotState.lastWatchSide = "TOP";
@@ -1297,6 +1397,7 @@ function avaliarRadarExaustaoCorredor({
         legAnchorSide: pivotState.lastPivotKind,
         legMovePct: activeLegMovePct,
         moveFromLastPivotPct,
+        corridorSpanPct,
         trailingHigh: pivotState.candidateHigh,
         trailingLow: pivotState.candidateLow,
         pullbackFromHighPct,
@@ -1304,16 +1405,26 @@ function avaliarRadarExaustaoCorredor({
         seekingPivot: pivotState.seeking,
         lastPivotKind: pivotState.lastPivotKind,
         extendingLeg,
+        continuationTrigger,
         effectiveConfirmPct: confirmPct,
-        trailingStopPrice: pivotState.seeking === "TOP"
-            ? Number((pivotState.candidateHigh * (1 - confirmPct / 100)).toFixed(5))
-            : (pivotState.seeking === "BOTTOM"
-                ? Number((pivotState.candidateLow * (1 + confirmPct / 100)).toFixed(5))
-                : null),
+        topTriggerPrice,
+        bottomTriggerPrice,
+        trailingStopPrice: activeTrailingStopPrice,
         phaseLabel: extendingLeg
             ? `ESTENDENDO_${extendingLeg}_LEG (${phaseLabel})`
             : phaseLabel,
         candles5mElapsed,
+        minCandles5mRequired: minCandles5m,
+        trajectoryRuler: {
+            direction: rulerDirection,
+            progressPct: rulerProgressPct,
+            stage: rulerStage,
+            originPrice: rulerOriginPrice,
+            targetPrice: rulerTargetPrice,
+            markers: rulerMarkers,
+            crossedLabels: crossedMarkers,
+            aheadLabels: aheadMarkers
+        },
         signal: rawCandidate,
         confirmed,
         confirmations: exhaustionStreak.count,
@@ -1661,7 +1772,7 @@ async function coletarDadosTelemetry(force = false) {
 
         const { candle1m, candle5m, candle15m, candle1h, dayRange } = atualizarCandlesAgregados(stabilizedMid, now);
         const candleContext = avaliarContextoCandles(stabilizedMid, candle1m, candle5m, candle15m, candle1h, dayRange);
-        const externalConfluence = await obterReferenciaExternaXRP(midPrice);
+        const externalConfluence = await obterReferenciaExternaXRP(stabilizedMid);
 
         const exhaustionRadar = avaliarRadarExaustaoCorredor({
             midPrice: stabilizedMid,
@@ -1710,7 +1821,8 @@ async function coletarDadosTelemetry(force = false) {
             timestampMs: now,
             bestAsk: bestAsk.precoUnitario,
             bestBid: bestBid.precoUnitario,
-            midPrice,
+            midPrice: stabilizedMid,
+            rawMidPrice: midPrice,
             microprice,
             spreadNominal,
             spreadPercentual,
