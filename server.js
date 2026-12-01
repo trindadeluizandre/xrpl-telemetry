@@ -1097,6 +1097,77 @@ let macroOnChainState = {
 };
 
 let isMacroWorkerRunning = false;
+let wellKnownCatalogCache = {
+    fetchedAtMs: 0,
+    rippleAccounts: [],
+    cexAccounts: [],
+    cexNameByAddress: {}
+};
+
+async function obterCatalogoInstitucionalXrpl() {
+    const now = Date.now();
+    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+    if (wellKnownCatalogCache.fetchedAtMs > 0 && (now - wellKnownCatalogCache.fetchedAtMs) < SIX_HOURS_MS && wellKnownCatalogCache.rippleAccounts.length > 0) {
+        return wellKnownCatalogCache;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+        const res = await fetch("https://api.xrpscan.com/api/v1/names/well-known", {
+            signal: controller.signal
+        });
+        if (res.ok) {
+            const rawList = await res.json();
+            const list = Array.isArray(rawList) ? rawList : [];
+            const rippleAccounts = list
+                .filter(item => /^ripple$/i.test(String(item?.name || "").trim()) && typeof item?.account === "string")
+                .map(item => item.account.trim());
+
+            const cexRegex = /(binance|coinbase|kraken|upbit|bitstamp|okx|bybit|uphold|bitfinex|crypto\.com|gemini)/i;
+            const cexAccounts = [];
+            const cexNameByAddress = {};
+
+            for (const item of list) {
+                const acc = typeof item?.account === "string" ? item.account.trim() : "";
+                const name = String(item?.name || "").trim();
+                if (!acc || !cexRegex.test(name)) continue;
+                cexNameByAddress[acc] = name;
+                if (item?.verified === true) {
+                    cexAccounts.push(acc);
+                }
+            }
+
+            if (rippleAccounts.length > 0) {
+                wellKnownCatalogCache = {
+                    fetchedAtMs: now,
+                    rippleAccounts: Array.from(new Set(rippleAccounts)),
+                    cexAccounts: Array.from(new Set(cexAccounts)),
+                    cexNameByAddress
+                };
+                Object.assign(config.KNOWN_EXCHANGE_WALLETS, cexNameByAddress);
+                return wellKnownCatalogCache;
+            }
+        }
+    } catch (_) {
+    } finally {
+        clearTimeout(timer);
+    }
+
+    return {
+        fetchedAtMs: wellKnownCatalogCache.fetchedAtMs,
+        rippleAccounts: Array.isArray(config.RIPPLE_ESCROW_ACCOUNTS) ? config.RIPPLE_ESCROW_ACCOUNTS : [],
+        cexAccounts: Object.keys(config.KNOWN_EXCHANGE_WALLETS || {}),
+        cexNameByAddress: config.KNOWN_EXCHANGE_WALLETS || {}
+    };
+}
+
+async function executarEmLotes(items, chunkSize, workerFn) {
+    for (let i = 0; i < items.length; i += chunkSize) {
+        const slice = items.slice(i, i + chunkSize);
+        await Promise.all(slice.map(workerFn));
+    }
+}
 
 async function atualizarContextoMacroOnChain(force = false) {
     const now = Date.now();
@@ -1114,6 +1185,8 @@ async function atualizarContextoMacroOnChain(force = false) {
         let ledgerOk = false;
 
         if (engine.client && engine.client.isConnected()) {
+            const catalog = await obterCatalogoInstitucionalXrpl();
+
             // 1. Supply Circulante de RLUSD diretamente do emissor oficial
             try {
                 const gwRes = await engine.client.request({
@@ -1129,40 +1202,50 @@ async function atualizarContextoMacroOnChain(force = false) {
                 }
             } catch (_) { }
 
-            // 2. XRP bloqueado em contratos Escrow nas contas institucionais
+            // 2. XRP bloqueado em contratos Escrow nas contas oficiais da Ripple (lotes paralelos + marker)
             try {
-                const escrowAccounts = Array.isArray(config.RIPPLE_ESCROW_ACCOUNTS) ? config.RIPPLE_ESCROW_ACCOUNTS : [];
+                const escrowAccounts = catalog.rippleAccounts || [];
                 let sumEscrowDrops = 0;
                 let queriedAnyEscrow = false;
-                for (const acc of escrowAccounts) {
+                await executarEmLotes(escrowAccounts, 15, async (acc) => {
                     try {
-                        const objRes = await engine.client.request({
-                            command: "account_objects",
-                            account: acc,
-                            type: "escrow",
-                            limit: 100
-                        });
-                        const objs = objRes?.result?.account_objects || [];
-                        queriedAnyEscrow = true;
-                        for (const obj of objs) {
-                            if (typeof obj.Amount === "string") {
-                                sumEscrowDrops += Number(obj.Amount);
+                        let marker = undefined;
+                        let pageGuard = 0;
+                        do {
+                            const reqPayload = {
+                                command: "account_objects",
+                                account: acc,
+                                type: "escrow",
+                                limit: 200
+                            };
+                            if (marker) {
+                                reqPayload.marker = marker;
                             }
-                        }
+                            const objRes = await engine.client.request(reqPayload);
+                            const objs = objRes?.result?.account_objects || [];
+                            queriedAnyEscrow = true;
+                            for (const obj of objs) {
+                                if (typeof obj.Amount === "string") {
+                                    sumEscrowDrops += Number(obj.Amount);
+                                }
+                            }
+                            marker = objRes?.result?.marker;
+                            pageGuard += 1;
+                        } while (marker && pageGuard < 10);
                     } catch (_) { }
-                }
+                });
                 if (queriedAnyEscrow && sumEscrowDrops > 0) {
                     escrowLockedXrp = Number(xrpl.dropsToXrp(String(Math.round(sumEscrowDrops))));
                     ledgerOk = true;
                 }
             } catch (_) { }
 
-            // 3. Reservas conhecidas de XRP em carteiras de corretoras (CEX)
+            // 3. Reservas conhecidas de XRP em carteiras verificadas de corretoras (CEX)
             try {
-                const cexAddresses = Object.keys(config.KNOWN_EXCHANGE_WALLETS || {});
+                const cexAddresses = catalog.cexAccounts || [];
                 let sumCexDrops = 0;
                 let queriedAnyCex = false;
-                for (const addr of cexAddresses) {
+                await executarEmLotes(cexAddresses, 15, async (addr) => {
                     try {
                         const infoRes = await engine.client.request({
                             command: "account_info",
@@ -1175,7 +1258,7 @@ async function atualizarContextoMacroOnChain(force = false) {
                             queriedAnyCex = true;
                         }
                     } catch (_) { }
-                }
+                });
                 if (queriedAnyCex && sumCexDrops > 0) {
                     cexTrackedXrp = Number(xrpl.dropsToXrp(String(Math.round(sumCexDrops))));
                     ledgerOk = true;

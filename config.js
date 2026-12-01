@@ -21,23 +21,21 @@ module.exports = {
         'rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh': 'Binance',
         'rEy8TFcrAPvhpKrwyrscNYyqBGUkE9hKaJ': 'Binance',
         'rs8ZPbYqgecRcDzZAadcwmHYaSSpyywUH2': 'Binance',
+        'rNxp4h8apvRis6mJf9Sh8C6iRxfrDWN7AV': 'Binance Cold',
+        'rMdG3ju8pgyVh29ELPWaDuA74CpWW6Fxns': 'Uphold Cold',
         'rw2ciyaNshpHe7bCHo4bRWq6pqqynnWKQg': 'Coinbase',
         'rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w': 'Coinbase',
         'rUocf1ixKzTuEe34kmVhRvGqNCofY1NJzV': 'Upbit',
         'rNzT5xopUaJK8L7mHbThUGKaHoct62dNBC': 'Upbit',
         'rrpNnNLKrartuEqfJGpqyDwPj1AFPg9vn1': 'Bitstamp',
-        'rGFuPiG38624477554433221100998877': 'Bitstamp',
         'rLHzPsX6oXkzU2qL12kHCH8G8cnZv1rBJh': 'Kraken',
-        'rUeDDFNp2q7YmPi2m69516254132123456': 'Kraken',
-        'rU2mEJSLqBRkYLVTv55rFTgQajkLTnT6mA': 'OKX',
-        'rBf1fgK234567890123456789012345678': 'Bybit'
+        'rU2mEJSLqBRkYLVTv55rFTgQajkLTnT6mA': 'OKX'
     },
-    // Contas oficiais Ripple para monitoramento de Escrow e Tesouraria
+    // Contas oficiais Ripple com contratos Escrow ativos na XRPL Mainnet
     RIPPLE_ESCROW_ACCOUNTS: [
-        'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh',
-        'r3kmLJN5D28dHuH8vZNUZpMC43pEHpaocV',
-        'rKveEyR1SrkWbFc214x681492817263544',
-        'r9N4v3cWxfh4x6y7z8A9B0C1D2E3F4G5H6'
+        'rDdXiA3M4mYTQ4cFpWkRCjumEGagWsTfwk',
+        'rKDvgGUsNPnmJhuUzQhBoZKKAEmTfFXEW',
+        'r3kmLJN5D28dHuH8vZNUZpMC43pEHpaocV'
     ],
     RTT_PROBE_TIMEOUT_MS: parseInt(process.env.XRPL_RTT_PROBE_TIMEOUT_MS || '3500', 10),
     SILENT_LEDGER_TIMEOUT_MS: parseInt(process.env.XRPL_SILENT_LEDGER_TIMEOUT_MS || '45000', 10)
