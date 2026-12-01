@@ -172,6 +172,97 @@
             opacity: 1;
         }
 
+        .doc-trigger-label {
+            cursor: pointer;
+            border-bottom: 1px dashed rgba(0, 180, 216, 0.45);
+            transition: color 0.18s ease, border-color 0.18s ease;
+        }
+
+        .doc-trigger-label:hover {
+            color: #00b4d8 !important;
+            border-bottom-color: #00b4d8;
+        }
+
+        .tooltip-icon {
+            cursor: pointer;
+            transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+        }
+
+        .tooltip-icon:hover {
+            border-color: #00b4d8;
+            color: #00b4d8;
+            background: rgba(0, 180, 216, 0.14);
+        }
+
+        .doc-popover-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 7, 13, 0.78);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .doc-popover-backdrop.open {
+            display: flex;
+        }
+
+        .doc-popover-modal {
+            width: min(740px, 100%);
+            max-height: 85vh;
+            overflow-y: auto;
+            background: rgba(13, 18, 28, 0.98);
+            border: 1px solid rgba(0, 180, 216, 0.45);
+            border-radius: 14px;
+            padding: 22px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+            color: var(--text-primary);
+        }
+
+        .doc-popover-section {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--glass-border);
+        }
+
+        .doc-popover-section h4 {
+            margin: 0 0 6px 0;
+            font-size: 0.78em;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #00b4d8;
+        }
+
+        .doc-popover-section p,
+        .doc-popover-section li {
+            margin: 4px 0;
+            font-size: 0.88em;
+            line-height: 1.55;
+            color: #d6deeb;
+        }
+
+        .doc-ref-chip {
+            display: inline-block;
+            margin: 4px 6px 2px 0;
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 180, 216, 0.5);
+            background: rgba(0, 180, 216, 0.12);
+            color: #7ce8ff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76em;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .doc-ref-chip:hover {
+            background: rgba(0, 180, 216, 0.28);
+        }
+
         .depth-container {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -739,6 +830,87 @@
             </div>
         </div>
 
+        <div class="slippage-card" id="macroOnChainCard">
+            <div class="card-header">
+                <span class="title">INTELIGÊNCIA MACRO ON-CHAIN &amp; FLUXO GLOBAL (XRP / RLUSD)</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="macroSyncBadge" class="mono"
+                        style="font-size: 0.72em; color: var(--text-secondary);">SYNC:
+                        AGUARDANDO</span>
+                    <div class="tooltip-container">
+                        <span class="tooltip-icon">i</span>
+                        <div class="tooltip-box">Consolida o supply circulante de RLUSD (Mint/Burn), XRP travado em
+                            Escrow vs.
+                            livre, reservas conhecidas em corretoras (CEX) vs. autocustódia (Hold), volume global 24h e
+                            alertas
+                            em tempo real de transferências Whale.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="slippage-grid mono"
+                style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 12px;">
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">SUPPLY RLUSD / MINT-BURN 24H:</span>
+                    <div id="macroRlusdSupplyValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroRlusdFlowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Mint 24h: $0 | Burn 24h: $0</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">XRP ESCROW VS. CIRCULANTE:</span>
+                    <div id="macroXrpEscrowValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroXrpEscrowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Circulante est.: --- | Liberado 24h: 0 XRP</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">RESERVAS CEX VS. HOLD
+                        (AUTOCUSTÓDIA):</span>
+                    <div id="macroCexHoldValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroCexNetflowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Netflow CEX 1h: 0 XRP | RLUSD In 1h: $0</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">VOLUME GLOBAL 24H (CEX + DEX):</span>
+                    <div id="macroGlobalVolValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroDexShareDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">DEX
+                        XRPL 24h: $0.00 (---)</div>
+                </div>
+            </div>
+            <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--glass-border);">
+                <div class="mono" style="font-size: 0.73em; color: var(--text-secondary); margin-bottom: 6px;">
+                    RADAR DE MOVIMENTAÇÕES INSTITUCIONAIS, CEX INFLOW/OUTFLOW, MINT/BURN &amp; ESCROW (TEMPO REAL)
+                </div>
+                <table class="tape-table mono" style="margin-top: 4px;">
+                    <thead>
+                        <tr>
+                            <th>HORÁRIO</th>
+                            <th>EVENTO</th>
+                            <th>ORIGEM / DESTINO</th>
+                            <th>VOLUME</th>
+                            <th>VIÉS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="macroWhaleFeedBody">
+                        <tr>
+                            <td colspan="5" style="text-align: center; color: var(--text-secondary);">Monitorando
+                                transferências Payment,
+                                Mint/Burn e EscrowFinish na XRPL...</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
+                    <span id="macroWhalePageInfo" class="mono"
+                        style="font-size: 0.75em; color: var(--text-secondary);">Página 1 de 1 (0
+                        registros)</span>
+                    <div id="macroWhalePageButtons" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+                </div>
+            </div>
+        </div>
+
         <div class="mono"
             style="font-size: 0.72em; letter-spacing: 0.08em; color: var(--text-secondary); margin: 8px 0 10px 2px;">
             ZONA 4 · AUDITORIA DE FLUXO &amp; CICLO 24H
@@ -877,6 +1049,13 @@
                         style="font-size: 0.72em; color: var(--text-secondary); display: block;">WHALE
                         MÍNIMO (RLUSD)</label>
                     <input id="cfgWhaleThreshold" type="number" step="250" min="50" max="10000000" value="5000"
+                        style="box-sizing: border-box; width: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(7,10,17,0.7); color: var(--accent-whale); font-family: 'JetBrains Mono', monospace;">
+                </div>
+                <div>
+                    <label for="cfgWhaleXrpThreshold"
+                        style="font-size: 0.72em; color: var(--text-secondary); display: block;">WHALE
+                        MÍNIMO (XRP)</label>
+                    <input id="cfgWhaleXrpThreshold" type="number" step="1000" min="100" max="100000000" value="25000"
                         style="box-sizing: border-box; width: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(7,10,17,0.7); color: var(--accent-whale); font-family: 'JetBrains Mono', monospace;">
                 </div>
                 <div>
@@ -2459,6 +2638,8 @@
                         qExReadEl.innerText = `Slippage C/V: ${bSlipTxt} / ${sSlipTxt} | Diff Spot: ${spotTxt}`;
                     }
 
+                    atualizarPainelMacroOnChain(data.macroOnChain, data.macroWhaleSummary);
+
                     if (Array.isArray(radar.dailySwings)) {
                         renderizarDailySwingsServidor(radar.dailySwings, radar.utcDayKey || null, radar);
                     }
@@ -2503,6 +2684,9 @@
                     }
                     atualizarMarcadoresGrafico();
                 }
+                if (Number.isFinite(Number(cfg.whaleThresholdXrp))) {
+                    setVal('cfgWhaleXrpThreshold', Number(cfg.whaleThresholdXrp));
+                }
                 setVal('cfgPollingMs', cfg.pollingIntervalMs);
 
                 const emaEl = document.getElementById('cfgEmaFilter');
@@ -2513,9 +2697,165 @@
 
                 const stEl = document.getElementById('runtimeConfigStatus');
                 if (stEl) {
-                    stEl.innerText = `Ativo: Perna ≥ ${Number(cfg.minSwingLegPct).toFixed(2)}% | Confirmação ≥ ${Number(cfg.reversalConfirmPct).toFixed(2)}% | 5m ≥ ${cfg.minCandles5mBetweenPivots} velas | OFI ${cfg.ofiThreshold} | Whale ≥ $${Number(cfg.whaleThresholdRlusd || 5000).toFixed(0)}`;
+                    stEl.innerText = `Ativo: Perna ≥ ${Number(cfg.minSwingLegPct).toFixed(2)}% | Confirmação ≥ ${Number(cfg.reversalConfirmPct).toFixed(2)}% | 5m ≥ ${cfg.minCandles5mBetweenPivots} velas | OFI ${cfg.ofiThreshold} | Whale ≥ $${Number(cfg.whaleThresholdRlusd || 5000).toFixed(0)} | Whale XRP ≥ ${Number(cfg.whaleThresholdXrp || 25000).toLocaleString('pt-BR')}`;
                 }
             }
+
+            let clientMacroWhaleCache = [];
+            const MACRO_WHALE_PAGE_SIZE = 10;
+            const MACRO_WHALE_MAX_CACHE = 100;
+            let macroWhaleCurrentPage = 1;
+
+            function formatCompactNumber(val, prefix = '', decimals = 2) {
+                const num = Number(val);
+                if (!Number.isFinite(num)) return '---';
+                const abs = Math.abs(num);
+                const sign = num < 0 ? '-' : '';
+                if (abs >= 1e9) return `${sign}${prefix}${(abs / 1e9).toFixed(decimals)}B`;
+                if (abs >= 1e6) return `${sign}${prefix}${(abs / 1e6).toFixed(decimals)}M`;
+                if (abs >= 1e3) return `${sign}${prefix}${(abs / 1e3).toFixed(1)}K`;
+                return `${sign}${prefix}${abs.toFixed(decimals)}`;
+            }
+
+            function renderizarTabelaMacroWhale(events) {
+                const tbody = document.getElementById('macroWhaleFeedBody');
+                const pageInfoEl = document.getElementById('macroWhalePageInfo');
+                const pageBtnsEl = document.getElementById('macroWhalePageButtons');
+                if (!tbody) return;
+
+                const list = Array.isArray(events) ? events : [];
+                if (list.length === 0) {
+                    macroWhaleCurrentPage = 1;
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">Monitorando transferências Payment, Mint/Burn e EscrowFinish na XRPL...</td></tr>`;
+                    if (pageInfoEl) pageInfoEl.innerText = 'Página 1 de 1 (0 registros)';
+                    if (pageBtnsEl) pageBtnsEl.innerHTML = '';
+                    return;
+                }
+
+                const totalPages = Math.max(1, Math.ceil(list.length / MACRO_WHALE_PAGE_SIZE));
+                if (macroWhaleCurrentPage > totalPages) macroWhaleCurrentPage = totalPages;
+                if (macroWhaleCurrentPage < 1) macroWhaleCurrentPage = 1;
+
+                const startIdx = (macroWhaleCurrentPage - 1) * MACRO_WHALE_PAGE_SIZE;
+                const pageItems = list.slice(startIdx, startIdx + MACRO_WHALE_PAGE_SIZE);
+
+                tbody.innerHTML = '';
+                pageItems.forEach(ev => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'whale-row';
+                    const isBull = String(ev.directionBias || '').includes('BULLISH');
+                    const isBear = String(ev.directionBias || '').includes('BEARISH');
+                    const cls = isBull ? 'bid' : isBear ? 'ask' : '';
+                    const volTxt = ev.asset === 'RLUSD'
+                        ? `$${Number(ev.amount || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} RLUSD`
+                        : `${Number(ev.amount || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} XRP`;
+                    tr.innerHTML = `
+                        <td>${ev.horario || '---'}</td>
+                        <td class="${cls}" style="font-weight: 700;">${ev.category || '---'}</td>
+                        <td>${ev.venueLabel || '---'}</td>
+                        <td style="font-weight: 700;">${volTxt}</td>
+                        <td class="${cls}">${ev.directionBias || 'NEUTRAL'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                if (pageInfoEl) {
+                    pageInfoEl.innerText = `Página ${macroWhaleCurrentPage} de ${totalPages} (${list.length} registros · máx. ${MACRO_WHALE_MAX_CACHE})`;
+                }
+
+                if (pageBtnsEl) {
+                    pageBtnsEl.innerHTML = '';
+                    for (let p = 1; p <= totalPages; p++) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.innerText = String(p);
+                        const isActive = p === macroWhaleCurrentPage;
+                        btn.style.cssText = `padding: 4px 10px; border-radius: 6px; border: 1px solid ${isActive ? 'rgba(0, 180, 216, 0.75)' : 'var(--glass-border)'}; background: ${isActive ? 'rgba(0, 180, 216, 0.22)' : 'rgba(7, 10, 17, 0.65)'}; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 0.9em; font-weight: ${isActive ? '700' : '500'}; cursor: pointer;`;
+                        btn.addEventListener('click', () => {
+                            macroWhaleCurrentPage = p;
+                            renderizarTabelaMacroWhale(clientMacroWhaleCache);
+                        });
+                        pageBtnsEl.appendChild(btn);
+                    }
+                }
+            }
+
+            function atualizarPainelMacroOnChain(macro, summary) {
+                if (macro && typeof macro === 'object') {
+                    const syncEl = document.getElementById('macroSyncBadge');
+                    if (syncEl) {
+                        const horaSync = macro.updatedAtMs ? new Date(macro.updatedAtMs).toLocaleTimeString('pt-BR') : '---';
+                        syncEl.innerText = `SYNC: ${macro.sourceStatus || 'OK'} (${horaSync})`;
+                    }
+                    const rlusdEl = document.getElementById('macroRlusdSupplyValue');
+                    if (rlusdEl) {
+                        rlusdEl.innerText = macro.rlusdCirculatingSupply !== null
+                            ? formatCompactNumber(macro.rlusdCirculatingSupply, '$', 2) + ' RLUSD'
+                            : 'Consultando Ledger...';
+                    }
+                    const escrowEl = document.getElementById('macroXrpEscrowValue');
+                    const escrowDetEl = document.getElementById('macroXrpEscrowDetail');
+                    if (escrowEl) {
+                        escrowEl.innerText = macro.xrpEscrowLocked !== null
+                            ? `${formatCompactNumber(macro.xrpEscrowLocked, '', 2)} XRP Travados`
+                            : 'Consultando Escrow...';
+                    }
+                    if (escrowDetEl) {
+                        const circTxt = macro.xrpCirculatingEstimated !== null ? formatCompactNumber(macro.xrpCirculatingEstimated, '', 2) + ' XRP' : '---';
+                        const relTxt = summary ? `${Number(summary.escrowReleased24h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} XRP` : '0 XRP';
+                        escrowDetEl.innerText = `Circulante est.: ${circTxt} | Liberado 24h: ${relTxt}`;
+                    }
+                    const cexHoldEl = document.getElementById('macroCexHoldValue');
+                    if (cexHoldEl) {
+                        if (macro.cexSharePct !== null && macro.holdSharePct !== null) {
+                            cexHoldEl.innerText = `CEX: ${macro.cexSharePct}% | Hold: ${macro.holdSharePct}%`;
+                        } else if (macro.xrpCexReservesTracked !== null) {
+                            cexHoldEl.innerText = `${formatCompactNumber(macro.xrpCexReservesTracked, '', 2)} XRP em CEX`;
+                        } else {
+                            cexHoldEl.innerText = 'Consultando Carteiras...';
+                        }
+                    }
+                    const gVolEl = document.getElementById('macroGlobalVolValue');
+                    const dexShEl = document.getElementById('macroDexShareDetail');
+                    if (gVolEl) {
+                        gVolEl.innerText = macro.globalVolume24hUsd !== null
+                            ? formatCompactNumber(macro.globalVolume24hUsd, '$', 2)
+                            : 'Consultando Spot Global...';
+                    }
+                    if (dexShEl) {
+                        const dexTxt = `$${Number(macro.dexVolume24hRlusd || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`;
+                        const shareTxt = macro.dexGlobalSharePct !== null ? `${macro.dexGlobalSharePct}% do global` : 'calculando share';
+                        dexShEl.innerText = `DEX XRPL 24h: ${dexTxt} (${shareTxt})`;
+                    }
+                }
+
+                if (summary && typeof summary === 'object') {
+                    const rlusdDetEl = document.getElementById('macroRlusdFlowDetail');
+                    if (rlusdDetEl) {
+                        rlusdDetEl.innerText = `Mint 24h: +$${Number(summary.rlusdMint24h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} | Burn 24h: -$${Number(summary.rlusdBurn24h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+                    }
+                    const cexNetEl = document.getElementById('macroCexNetflowDetail');
+                    if (cexNetEl) {
+                        const net = Number(summary.cexNetflowXrp1h || 0);
+                        const netSign = net > 0 ? '+' : '';
+                        cexNetEl.innerText = `Netflow CEX 1h: ${netSign}${net.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} XRP | RLUSD In 1h: $${Number(summary.cexInflowRlusd1h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+                        cexNetEl.className = net > 0 ? 'ask' : net < 0 ? 'bid' : '';
+                    }
+                    if (Array.isArray(summary.recentEvents)) {
+                        clientMacroWhaleCache = summary.recentEvents;
+                        renderizarTabelaMacroWhale(clientMacroWhaleCache);
+                    }
+                }
+            }
+
+            socket.on('xrpl_macro_whale', (ev) => {
+                if (!ev) return;
+                clientMacroWhaleCache.unshift(ev);
+                if (clientMacroWhaleCache.length > MACRO_WHALE_MAX_CACHE) {
+                    clientMacroWhaleCache.pop();
+                }
+                renderizarTabelaMacroWhale(clientMacroWhaleCache);
+            });
 
             const btnApplyRuntimeConfig = document.getElementById('btnApplyRuntimeConfig');
             if (btnApplyRuntimeConfig) {
@@ -2527,6 +2867,7 @@
                         ofiThreshold: parseFloat(document.getElementById('cfgOfiThreshold')?.value),
                         slippageAmountRlusd: parseFloat(document.getElementById('cfgSlippageUsd')?.value),
                         whaleThresholdRlusd: parseFloat(document.getElementById('cfgWhaleThreshold')?.value),
+                        whaleThresholdXrp: parseFloat(document.getElementById('cfgWhaleXrpThreshold')?.value),
                         pollingIntervalMs: parseInt(document.getElementById('cfgPollingMs')?.value, 10),
                         emaTrendFilter: Boolean(document.getElementById('cfgEmaFilter')?.checked),
                         enableTelegramAlerts: Boolean(document.getElementById('cfgTelegramAlerts')?.checked)
@@ -2677,6 +3018,402 @@
                     console.error("[ERRO RENDER TRADE]", err);
                 }
             });
+
+            const OPERATOR_DOCS_CATALOG = {
+                best_ask: {
+                    category: "ZONA 1 · LIVRO DE OFERTAS (TOPO)",
+                    title: "Best Ask (Melhor Oferta de Venda)",
+                    meaning: "Menor preço unitário em RLUSD pelo qual vendedores aceitam entregar XRP imediatamente no livro nativo (CLOB) da XRPL.",
+                    interpret: "Quando o Best Ask sobe acompanhado de redução de volume disponível no topo, há consumo ativo de liquidez vendedora. Se permanece travado com lote crescente, indica parede de resistência imediata.",
+                    usage: "Use como referência exata para ordens de compra a mercado ou para posicionar ordens limite de venda um tick abaixo da resistência.",
+                    related: ["best_bid", "spread", "microprice", "slippage"]
+                },
+                best_bid: {
+                    category: "ZONA 1 · LIVRO DE OFERTAS (TOPO)",
+                    title: "Best Bid (Melhor Oferta de Compra)",
+                    meaning: "Maior preço unitário em RLUSD que compradores estão dispostos a pagar imediatamente por 1 XRP no livro da XRPL.",
+                    interpret: "Best Bid sustentado por lotes grandes absorve vendas a mercado sem recuar de nível. Recuos rápidos no Best Bid apontam retirada de liquidez compradora (spoofing ou cautela).",
+                    usage: "Referência direta para execução de venda imediata ou posicionamento defensivo de compra logo acima do suporte.",
+                    related: ["best_ask", "spread", "microprice", "obi"]
+                },
+                mid_price: {
+                    category: "ZONA 1 · REFERÊNCIA DE PREÇO",
+                    title: "Mid-Price Estabilizado",
+                    meaning: "Média aritmética entre Best Bid e Best Ask protegida por filtro de mediana contra distorções pontuais de ordens isoladas (outliers).",
+                    interpret: "Representa o eixo neutro de cotação do par XRP/RLUSD na DEX e alimenta a construção das velas (1m, 5m, 15m, 1h), da EMA 9 e da Régua de Trajetória.",
+                    usage: "Acompanhe o Mid-Price em relação à VWAP e à EMA 9 para validar se o preço trabalha em prêmio comprador ou desconto vendedor.",
+                    related: ["microprice", "vwap", "confluencia", "radar_exaustao"]
+                },
+                microprice: {
+                    category: "ZONA 1 · PRESSÃO INSTANTÂNEA DE TOPO",
+                    title: "Microprice (Preço Ponderado pelo Volume do Topo)",
+                    meaning: "Preço justo instantâneo ponderado inversamente pelos volumes no Best Bid e no Best Ask: Microprice = (Ask * VolBid + Bid * VolAsk) / (VolBid + VolAsk).",
+                    interpret: "Quando o Microprice fica acima do Mid-Price, o lote comprador no topo é muito maior que o vendedor, sinalizando pressão iminente de alta no próximo tick. Abaixo do Mid-Price, indica pressão vendedora.",
+                    usage: "Excelente gatilho de curto prazo: divergência entre Microprice e Mid-Price costuma anteceder o rompimento do topo do livro.",
+                    related: ["mid_price", "obi", "best_bid", "best_ask"]
+                },
+                spread: {
+                    category: "ZONA 1 · CUSTO DE EXECUÇÃO",
+                    title: "Spread Nominal e Percentual",
+                    meaning: "Diferença entre o Best Ask e o Best Bid em RLUSD e em percentual sobre o Ask. Mede o custo imediato de entrar e sair a mercado.",
+                    interpret: "Spread estreito (< 0.15%) indica alta competição de formadores de mercado (MMs) e liquidez saudável. Spread aberto (> 0.40%) alerta para livro vazio e risco de derrapagem.",
+                    usage: "Evite ordens a mercado agressivas quando o Spread estiver alargado; prefira ordens limite dentro do corredor.",
+                    related: ["best_ask", "best_bid", "slippage"]
+                },
+                vwap: {
+                    category: "ZONA 1 · PREÇO MÉDIO INSTITUCIONAL",
+                    title: "VWAP de Ledger (Volume-Weighted Average Price)",
+                    meaning: "Preço médio ponderado pelo volume real executado on-chain desde o início do ciclo diário UTC (00:00 UTC).",
+                    interpret: "Preço acima da VWAP indica que os compradores do dia estão no lucro médio (viés comprador). Preço abaixo da VWAP indica domínio vendedor no ciclo.",
+                    usage: "Funciona como ímã dinâmico e linha d'água institucional: retornos à VWAP em tendência costumam gerar defesa de posição.",
+                    related: ["mid_price", "cvd", "candles_ctx"]
+                },
+                cvd: {
+                    category: "ZONA 1 · FLUXO AGRESSOR LÍQUIDO",
+                    title: "CVD Total / 60s / 5m (Cumulative Volume Delta)",
+                    meaning: "Saldo acumulado entre o volume de compras a mercado (agressão no Ask) e vendas a mercado (agressão no Bid) em RLUSD.",
+                    interpret: "CVD subindo confirma agressão compradora real. Divergência ocorre quando o preço faz topo mais alto, mas o CVD de 60s/5m cai (exaustão de compra).",
+                    usage: "Combine CVD 60s com o indicador de Fluxo / Absorção para confirmar se um movimento tem volume real ou é apenas vazio de livro.",
+                    related: ["fluxo_absorcao", "radar_exaustao", "cfg_ofi"]
+                },
+                fluxo_absorcao: {
+                    category: "ZONA 1 · MICROESTRUTURA & VPIN",
+                    title: "Fluxo / Absorção, VPIN Proxy e Velocidade",
+                    meaning: "Monitora a toxicidade do fluxo (VPIN Proxy 0-100%), a taxa de cancelamento de ordens no ledger e a desaceleração de velocidade de alta/baixa.",
+                    interpret: "VPIN elevado (>= 65%) indica fluxo informacional agressivo unilateral. Absorção ocorre quando há alto volume agressor sem deslocamento proporcional de preço (barreira institucional).",
+                    usage: "Sinais de BULLISH_ABSORPTION perto de suporte ou BEARISH_ABSORPTION perto de resistência são os principais combustíveis para pontuação no Radar de Exaustão.",
+                    related: ["cvd", "radar_exaustao", "obi"]
+                },
+                radar_exaustao: {
+                    category: "ZONA 2 · MOTOR DE DECISÃO & RÉGUA DE TRAJETÓRIA",
+                    title: "Radar de Exaustão, Pivôs Alternados e Régua de Trajetória",
+                    meaning: "Motor de estados que rastreia pernas direcionais a partir do último pivô confirmado (TOPO ou FUNDO), exige distância mínima em velas 5m, perna mínima e confirmação de recuo.",
+                    interpret: "A Régua mostra de 0% (pivô anterior) a 100% (extremo candidato atual) com a marca do Gatilho Trailing. O Score (0 a 6) mede a confluência de exaustão (absorção, CVD, OBI, paredes, candles e fluxo macro).",
+                    usage: "Aguarde a barra atingir 100% com perna mínima concluída e recuar cruzando o Gatilho Trailing com 2 confirmações seguidas para validar a inversão de ciclo.",
+                    related: ["cfg_min_swing", "cfg_confirm", "cfg_min_candles", "registro_24h", "macro_onchain"]
+                },
+                apoio_cota: {
+                    category: "ZONA 2 · CALCULADORA TÁTICA",
+                    title: "Apoio Operacional de Cota (Venda / Recompra XRP)",
+                    meaning: "Simulador instantâneo de resultado líquido em RLUSD e ganho percentual de quantidade de XRP ao vender em um topo e recomprar em um fundo.",
+                    interpret: "Permite visualizar antes da execução se a amplitude entre a cota atual e o alvo compensa o spread e o slippage estimado.",
+                    usage: "Ajuste o lote em XRP e compare o retorno líquido projetado com o Slippage Estimado na Zona 3.",
+                    related: ["slippage", "spread", "radar_exaustao"]
+                },
+                grafico_telemetria: {
+                    category: "ZONA 2 · VISUALIZAÇÃO MULTI-TIMEFRAME",
+                    title: "Gráfico de Telemetria (Mid-Price, EMA 9, VWAP & Velas)",
+                    meaning: "Série temporal em tempo real com alternância entre linha tick-a-tick e velas agregadas (1m, 5m, 15m, 1h), sobreposta por EMA 9, VWAP e marcadores de Baleias.",
+                    interpret: "Cruzamentos entre preço, EMA 9 e VWAP mostram a inclinação da tendência curta, enquanto os marcadores triangulares apontam onde entraram ordens Whale.",
+                    usage: "Alterne entre 1m e 5m para validar a estrutura de escada (staircase) antes de confiar em uma reversão.",
+                    related: ["candles_ctx", "vwap", "tape_whale"]
+                },
+                candles_ctx: {
+                    category: "ZONA 2 · ESTRUTURA DE VELAS & ATR",
+                    title: "Contexto & Histórico de Candles (1m / 5m / 15m / 1h)",
+                    meaning: "Consolida posição percentual do preço dentro do range recente de cada timeframe, volatilidade ATR 5m e suportes/resistências dinâmicos.",
+                    interpret: "Posição acima de 85% em múltiplos timeframes indica esticamento próximo a resistências; abaixo de 15% indica sobrevenda próxima a suportes.",
+                    usage: "Verifique o regime de volatilidade (BAIXA, NORMAL, ALTA): em volatilidade alta, o motor exige confirmação proporcionalmente maior.",
+                    related: ["radar_exaustao", "cfg_min_candles", "grafico_telemetria"]
+                },
+                profundidade_venda: {
+                    category: "ZONA 3 · LIQUIDEZ PASSIVA VENDEDORA",
+                    title: "Profundidade de Venda (Top 10 Asks)",
+                    meaning: "Soma de XRP e RLUSD posicionados nos 10 primeiros níveis de venda do livro da XRPL e detecção de paredes (Ask Walls).",
+                    interpret: "Concentração anormal em um único nível indica defesa vendedora (teto institucional) que tende a segurar repiques.",
+                    usage: "Observe se a parede permanece firme quando o preço se aproxima ou se é cancelada (spoofing).",
+                    related: ["profundidade_compra", "obi", "slippage"]
+                },
+                profundidade_compra: {
+                    category: "ZONA 3 · LIQUIDEZ PASSIVA COMPRADORA",
+                    title: "Profundidade de Compra (Top 10 Bids)",
+                    meaning: "Soma de XRP e RLUSD posicionados nos 10 primeiros níveis de compra do livro da XRPL e detecção de paredes de suporte (Bid Walls).",
+                    interpret: "Paredes de compra espessas amortecem quedas bruscas e elevam a probabilidade de repique técnico.",
+                    usage: "Posicione alvos de recompra ligeiramente acima de grandes Bid Walls para aumentar a chance de execução.",
+                    related: ["profundidade_venda", "obi", "slippage"]
+                },
+                obi: {
+                    category: "ZONA 3 · DESEQUILÍBRIO DO LIVRO",
+                    title: "Orderbook Imbalance (Top 5, Top 10, Top 20 & Decay)",
+                    meaning: "Proporção entre liquidez compradora e vendedora no livro. O OBI Decay aplica decaimento exponencial dando peso maior aos níveis mais próximos do preço atual.",
+                    interpret: "OBI acima de 60% mostra predominância compradora no livro; abaixo de 40% mostra domínio vendedor. Divergência entre Top 5 e Top 20 revela liquidez escondida longe do topo.",
+                    usage: "Calibre o gatilho de sensibilidade através do parâmetro Limiar OFI / Exaustão na Zona 5.",
+                    related: ["cfg_ofi", "microprice", "profundidade_compra", "profundidade_venda"]
+                },
+                slippage: {
+                    category: "ZONA 3 · IMPACTO DE EXECUÇÃO",
+                    title: "Simulador de Slippage Estimado",
+                    meaning: "Simula a varredura real do livro de ofertas para um lote financeiro configurado em RLUSD, calculando o preço médio executado e a derrapagem percentual.",
+                    interpret: "Slippage baixo (< 0.15%) significa livro profundo para o tamanho do seu lote. Slippage elevado (> 0.50%) alerta que uma ordem a mercado moverá o preço contra você.",
+                    usage: "Ajuste o tamanho do lote simulado no parâmetro Lote Slippage (RLUSD) na Zona 5 conforme o capital da sua operação.",
+                    related: ["cfg_slippage", "spread", "apoio_cota"]
+                },
+                confluencia: {
+                    category: "ZONA 3 · ARBITRAGEM & PARIDADE GLOBAL",
+                    title: "Confluência Externa (XRPL DEX vs. Referência Spot)",
+                    meaning: "Compara em tempo real o Mid-Price da DEX nativa XRPL com a cotação spot de referência externa em USD.",
+                    interpret: "LOCAL_PREMIUM (> +0.40%) indica que a DEX está mais cara que o mercado global (favorece realização/venda). LOCAL_DISCOUNT (< -0.40%) indica desconto local (favorece compra/arbitragem).",
+                    usage: "Evite comprar topos locais quando o status estiver em LOCAL_PREMIUM esticado.",
+                    related: ["mid_price", "macro_onchain", "radar_exaustao"]
+                },
+                macro_onchain: {
+                    category: "ZONA 3 · INTELIGÊNCIA MACRO GLOBAL (XRP / RLUSD)",
+                    title: "Inteligência Macro On-Chain & Fluxo Global",
+                    meaning: "Consolida dados diretos da blockchain XRPL e do mercado global: Supply circulante de RLUSD (Mint/Burn 24h), XRP bloqueado em Escrow, Reservas CEX vs. Hold (autocustódia), Volume Global 24h e feed ao vivo de Baleias.",
+                    interpret: "CEX_INFLOW elevado de XRP aumenta oferta potencial de venda nas corretoras; CEX_OUTFLOW indica retirada para Hold. Emissões (RLUSD_MINT) aumentam liquidez compradora institucional.",
+                    usage: "Os fluxos líquidos de 1h e 24h alimentam automaticamente a pontuação de pré-exaustão do Radar e da Régua.",
+                    related: ["cfg_whale_xrp", "cfg_whale_rlusd", "radar_exaustao", "confluencia"]
+                },
+                tape_whale: {
+                    category: "ZONA 4 · AUDITORIA DE NEGÓCIOS EXECUTADOS",
+                    title: "Tape Reader & Whale Tracker (DEX XRPL)",
+                    meaning: "Histórico cronológico dos negócios reais liquidados no livro XRP/RLUSD da XRPL, destacando ordens institucionais acima do limiar Whale RLUSD.",
+                    interpret: "Sequência de compras Whale no Ask confirma apetite institucional imediato; sequência de vendas Whale no Bid sinaliza distribuição.",
+                    usage: "Ajuste o filtro mínimo de destaque através do parâmetro Whale Mínimo (RLUSD) na Zona 5.",
+                    related: ["cfg_whale_rlusd", "cvd", "macro_onchain"]
+                },
+                registro_24h: {
+                    category: "ZONA 4 · MEMÓRIA DE CICLO DIÁRIO",
+                    title: "Registro 24h — Topos & Fundos de Exaustão (Reset 00:00 UTC)",
+                    meaning: "Tabela auditável de todos os pivôs alternados (TOPO e FUNDO) confirmados no dia UTC atual, com horário, preço, score de confluência e amplitude da perna.",
+                    interpret: "Permite avaliar a amplitude média das ondas do dia e verificar se o mercado está em lateralização curta ou em pernas amplas.",
+                    usage: "Use a amplitude das últimas pernas registradas para calibrar com precisão a Perna Mínima (%) na Zona 5.",
+                    related: ["radar_exaustao", "cfg_min_swing", "cfg_confirm"]
+                },
+                controles_zona5: {
+                    category: "ZONA 5 · CALIBRAÇÃO EM TEMPO REAL",
+                    title: "Controles & Chaves de Calibração do Motor",
+                    meaning: "Painel de ajuste dinâmico dos parâmetros matemáticos do servidor sem reiniciar o processo nem perder o histórico acumulado.",
+                    interpret: "Cada parâmetro altera imediatamente a sensibilidade de detecção de pivôs, filtros de ruído, alertas Whale e retenção de memória.",
+                    usage: "Clique diretamente sobre o nome de qualquer parâmetro abaixo para ver sua faixa recomendada e impacto no motor.",
+                    related: ["cfg_min_swing", "cfg_confirm", "cfg_min_candles", "cfg_ofi", "cfg_whale_rlusd", "cfg_whale_xrp"]
+                },
+                cfg_min_swing: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Perna Mínima (%)",
+                    meaning: "Variação percentual mínima exigida entre o último pivô confirmado e o novo extremo candidato para habilitar a detecção de reversão.",
+                    interpret: "Valores baixos (0.50% - 0.80%) capturam oscilações curtas de scalping; valores maiores (1.20% - 2.50%) filtram ruído e focam em ondas principais.",
+                    usage: "Se o painel demorar a armar a Régua em dias calmos, reduza gradualmente (ex.: 0.80%). Em dias muito voláteis, eleve para 1.50%.",
+                    related: ["cfg_confirm", "cfg_min_candles", "radar_exaustao"]
+                },
+                cfg_confirm: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Confirmação de Reversão (%)",
+                    meaning: "Percentual de recuo exigido a partir do extremo candidato (define a posição da linha 'Gatilho' na Régua de Trajetória) para confirmar um Topo ou Fundo.",
+                    interpret: "Protege contra violinadas: o preço precisa recuar pelo menos esse percentual e sustentar por 2 leituras consecutivas.",
+                    usage: "Mantenha entre 20% e 35% do valor da Perna Mínima (ex.: Perna 1.20% -> Confirmação 0.25% a 0.35%).",
+                    related: ["cfg_min_swing", "radar_exaustao", "registro_24h"]
+                },
+                cfg_min_candles: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Distância Mínima entre Pivôs (Velas 5m)",
+                    meaning: "Número mínimo de velas de 5 minutos que devem transcorrer entre um pivô confirmado e o próximo.",
+                    interpret: "Evita marcações duplicadas de Topo e Fundo dentro da mesma barra de 5 minutos durante picos de volatilidade.",
+                    usage: "Valor padrão 3 (15 minutos). Reduza para 1 ou 2 apenas se operar micro-ciclos muito rápidos.",
+                    related: ["cfg_min_swing", "candles_ctx", "radar_exaustao"]
+                },
+                cfg_ofi: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Limiar OFI / Exaustão",
+                    meaning: "Patamar de desequilíbrio do livro de ofertas (0.05 a 0.95) utilizado como referência de pressão dominante.",
+                    interpret: "Valores mais altos (0.60 - 0.70) exigem desequilíbrio mais forte para sinalizar pressão unilateral.",
+                    usage: "Padrão 0.55 equilibra sensibilidade e filtragem de ruído no livro XRPL.",
+                    related: ["obi", "fluxo_absorcao", "cvd"]
+                },
+                cfg_slippage: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Lote Slippage (RLUSD)",
+                    meaning: "Valor financeiro em RLUSD usado continuamente pelo Simulador de Slippage para medir a profundidade real do livro.",
+                    interpret: "Mostra quanto custaria executar imediatamente uma ordem desse tamanho no livro atual.",
+                    usage: "Configure com o tamanho médio da sua mão operacional (ex.: $1.000, $5.000 ou $10.000).",
+                    related: ["slippage", "apoio_cota", "spread"]
+                },
+                cfg_whale_rlusd: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Whale Mínimo (RLUSD)",
+                    meaning: "Valor mínimo em RLUSD para destacar uma transação no Tape Reader, emitir alerta sonoro e registrar no feed institucional.",
+                    interpret: "Filtra o fluxo de varejo e evidencia apenas ordens com capacidade de deslocar liquidez.",
+                    usage: "Padrão $5.000 RLUSD. Aumente para $15.000+ em períodos de volume institucional intenso.",
+                    related: ["tape_whale", "cfg_whale_xrp", "macro_onchain"]
+                },
+                cfg_whale_xrp: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Whale Mínimo (XRP)",
+                    meaning: "Quantidade mínima de XRP para classificar transferências on-chain globais (CEX Inflow, CEX Outflow e transferências entre carteiras) no radar macro.",
+                    interpret: "Permite monitorar grandes deslocamentos de XRP na blockchain independentemente da cotação em dólar.",
+                    usage: "Padrão 25.000 XRP. Ajuste conforme o nível de movimentação institucional que deseja acompanhar.",
+                    related: ["macro_onchain", "cfg_whale_rlusd", "radar_exaustao"]
+                },
+                cfg_polling: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Polling / Refresh (ms)",
+                    meaning: "Intervalo em milissegundos entre as consultas completas de livro e métricas do servidor ao nó XRPL.",
+                    interpret: "Intervalos menores (2000-3000ms) entregam leitura quase instantânea; intervalos maiores reduzem tráfego de rede.",
+                    usage: "Padrão 3000ms (3 segundos) oferece excelente precisão sem sobrecarregar o nó RPC.",
+                    related: ["controles_zona5", "cfg_retention"]
+                },
+                cfg_retention: {
+                    category: "PARÂMETRO DE CALIBRAÇÃO · ZONA 5",
+                    title: "Retenção / Poda de Histórico",
+                    meaning: "Janela máxima de retenção em horas para velas e ticks gravados em disco e memória.",
+                    interpret: "Garante que o arquivo JSON permaneça leve e rápido mesmo após vários dias de operação contínua.",
+                    usage: "Use o botão 'Podar Agora' sempre que desejar limpar registros antigos fora da janela escolhida.",
+                    related: ["controles_zona5", "registro_24h"]
+                }
+            };
+
+            function abrirPopoverDocumentacao(docKey) {
+                const entry = OPERATOR_DOCS_CATALOG[docKey];
+                if (!entry) return;
+
+                let backdrop = document.getElementById('operatorDocPopover');
+                if (!backdrop) {
+                    backdrop = document.createElement('div');
+                    backdrop.id = 'operatorDocPopover';
+                    backdrop.className = 'doc-popover-backdrop';
+                    backdrop.innerHTML = `
+                        <div class="doc-popover-modal" role="dialog" aria-modal="true" aria-labelledby="docPopoverTitle">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+                                <div>
+                                    <div id="docPopoverCategory" class="mono" style="font-size: 0.72em; color: #00b4d8; letter-spacing: 0.06em;"></div>
+                                    <h3 id="docPopoverTitle" style="margin: 4px 0 0 0; font-size: 1.15em; color: var(--text-primary);"></h3>
+                                </div>
+                                <button type="button" id="docPopoverCloseBtn" class="mono" style="padding: 5px 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.06); color: var(--text-primary); cursor: pointer; font-size: 0.78em;">FECHAR [ESC]</button>
+                            </div>
+                            <div class="doc-popover-section">
+                                <h4>1. O que significa</h4>
+                                <p id="docPopoverMeaning"></p>
+                            </div>
+                            <div class="doc-popover-section">
+                                <h4>2. Como interpretar</h4>
+                                <p id="docPopoverInterpret"></p>
+                            </div>
+                            <div class="doc-popover-section">
+                                <h4>3. Como utilizar na prática</h4>
+                                <p id="docPopoverUsage"></p>
+                            </div>
+                            <div class="doc-popover-section" id="docPopoverRelatedWrap">
+                                <h4>4. Indicadores &amp; Parâmetros Interdependentes (Clique para abrir)</h4>
+                                <div id="docPopoverRelatedChips"></div>
+                            </div>
+                        </div>
+                    `;
+                    document.body.appendChild(backdrop);
+
+                    backdrop.addEventListener('click', (e) => {
+                        if (e.target === backdrop) backdrop.classList.remove('open');
+                    });
+                    document.getElementById('docPopoverCloseBtn')?.addEventListener('click', () => {
+                        backdrop.classList.remove('open');
+                    });
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+                            backdrop.classList.remove('open');
+                        }
+                    });
+                }
+
+                document.getElementById('docPopoverCategory').innerText = entry.category || '';
+                document.getElementById('docPopoverTitle').innerText = entry.title || '';
+                document.getElementById('docPopoverMeaning').innerText = entry.meaning || '';
+                document.getElementById('docPopoverInterpret').innerText = entry.interpret || '';
+                document.getElementById('docPopoverUsage').innerText = entry.usage || '';
+
+                const chipsWrap = document.getElementById('docPopoverRelatedWrap');
+                const chipsBox = document.getElementById('docPopoverRelatedChips');
+                chipsBox.innerHTML = '';
+                const relatedKeys = Array.isArray(entry.related) ? entry.related.filter(k => OPERATOR_DOCS_CATALOG[k]) : [];
+                if (relatedKeys.length > 0) {
+                    chipsWrap.style.display = 'block';
+                    relatedKeys.forEach(relKey => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'doc-ref-chip';
+                        btn.innerText = OPERATOR_DOCS_CATALOG[relKey].title;
+                        btn.addEventListener('click', () => abrirPopoverDocumentacao(relKey));
+                        chipsBox.appendChild(btn);
+                    });
+                } else {
+                    chipsWrap.style.display = 'none';
+                }
+
+                backdrop.classList.add('open');
+            }
+
+            function inicializarEnciclopediaPopovers() {
+                const titleRules = [
+                    { match: 'BEST ASK', key: 'best_ask' },
+                    { match: 'BEST BID', key: 'best_bid' },
+                    { match: 'MID-PRICE', key: 'mid_price' },
+                    { match: 'MICROPRICE', key: 'microprice' },
+                    { match: 'SPREAD', key: 'spread' },
+                    { match: 'VWAP', key: 'vwap' },
+                    { match: 'CVD TOTAL', key: 'cvd' },
+                    { match: 'FLUXO / ABSORÇÃO', key: 'fluxo_absorcao' },
+                    { match: 'RADAR DE EXAUSTÃO', key: 'radar_exaustao' },
+                    { match: 'APOIO OPERACIONAL', key: 'apoio_cota' },
+                    { match: 'GRÁFICO DE TELEMETRIA', key: 'grafico_telemetria' },
+                    { match: 'CONTEXTO & HISTÓRICO', key: 'candles_ctx' },
+                    { match: 'PROFUNDIDADE DE VENDA', key: 'profundidade_venda' },
+                    { match: 'PROFUNDIDADE DE COMPRA', key: 'profundidade_compra' },
+                    { match: 'ORDERBOOK IMBALANCE', key: 'obi' },
+                    { match: 'SIMULADOR DE SLIPPAGE', key: 'slippage' },
+                    { match: 'CONFLUÊNCIA EXTERNA', key: 'confluencia' },
+                    { match: 'INTELIGÊNCIA MACRO', key: 'macro_onchain' },
+                    { match: 'TAPE READER', key: 'tape_whale' },
+                    { match: 'REGISTRO 24H', key: 'registro_24h' },
+                    { match: 'CONTROLES & CHAVES', key: 'controles_zona5' }
+                ];
+
+                document.querySelectorAll('.card-header').forEach(header => {
+                    const titleEl = header.querySelector('.title');
+                    if (!titleEl) return;
+                    const upperText = titleEl.textContent.toUpperCase();
+                    const found = titleRules.find(r => upperText.includes(r.match));
+                    if (!found) return;
+
+                    titleEl.classList.add('doc-trigger-label');
+                    titleEl.title = 'Clique para abrir o guia operacional detalhado';
+                    titleEl.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        abrirPopoverDocumentacao(found.key);
+                    });
+
+                    const iconEl = header.querySelector('.tooltip-icon');
+                    if (iconEl) {
+                        iconEl.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            abrirPopoverDocumentacao(found.key);
+                        });
+                    }
+                });
+
+                const labelForMap = {
+                    cfgMinSwingPct: 'cfg_min_swing',
+                    cfgConfirmPct: 'cfg_confirm',
+                    cfgMinCandles5m: 'cfg_min_candles',
+                    cfgOfiThreshold: 'cfg_ofi',
+                    cfgSlippageUsd: 'cfg_slippage',
+                    cfgWhaleThreshold: 'cfg_whale_rlusd',
+                    cfgWhaleXrpThreshold: 'cfg_whale_xrp',
+                    cfgPollingMs: 'cfg_polling',
+                    cfgHistoryKeepHours: 'cfg_retention'
+                };
+
+                Object.entries(labelForMap).forEach(([forId, docKey]) => {
+                    const lbl = document.querySelector(`label[for="${forId}"]`);
+                    if (!lbl) return;
+                    lbl.classList.add('doc-trigger-label');
+                    lbl.title = 'Clique para entender este parâmetro e como calibrá-lo';
+                    lbl.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        abrirPopoverDocumentacao(docKey);
+                    });
+                });
+            }
+
+            inicializarEnciclopediaPopovers();
         </script>
     </div>
 </body>

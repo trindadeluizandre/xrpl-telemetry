@@ -55,10 +55,15 @@ let runtimeConfig = {
     ofiThreshold: parseFloat(process.env.OFI_THRESHOLD || "0.55"),
     slippageAmountRlusd: 1000,
     whaleThresholdRlusd: Math.max(parseFloat(process.env.WHALE_THRESHOLD_RLUSD || "5000"), 50),
+    whaleThresholdXrp: Math.max(parseFloat(process.env.WHALE_THRESHOLD_XRP || "25000"), 100),
     pollingIntervalMs: Math.max(parseInt(process.env.POLLING_INTERVAL_MS || "3000", 10), 1500),
     emaTrendFilter: process.env.EMA_TREND_FILTER === "true",
     enableTelegramAlerts: process.env.ENABLE_TELEGRAM_ALERTS === "true"
 };
+
+const WINDOW_1H_MS = 60 * 60 * 1000;
+const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
+let macroWhaleEvents = [];
 
 const SWINGS_PERSIST_DIR = process.env.TELEMETRY_DATA_DIR
     ? path.resolve(process.env.TELEMETRY_DATA_DIR)
@@ -701,6 +706,177 @@ function registrarFluxoLedger(tx) {
     ledgerFlowEvents = ledgerFlowEvents.filter(ev => now - ev.ts <= WINDOW_300S_MS);
 }
 
+function processarMovimentacaoMacroTx(tx) {
+    try {
+        const meta = tx.meta || tx.metaData;
+        if (!meta || meta.TransactionResult !== "tesSUCCESS") return null;
+
+        const txData = tx.transaction || tx.tx_json || tx.tx || tx;
+        const txType = txData.TransactionType;
+        if (txType !== "Payment" && txType !== "EscrowFinish") return null;
+
+        const now = Date.now();
+        const exchanges = config.KNOWN_EXCHANGE_WALLETS || {};
+        const account = txData.Account || "";
+        const destination = txData.Destination || "";
+        const hasDestTag = txData.DestinationTag !== undefined && txData.DestinationTag !== null;
+
+        if (txType === "EscrowFinish") {
+            let releasedXrp = 0;
+            const affectedNodes = meta.AffectedNodes || [];
+            for (const node of affectedNodes) {
+                const del = node.DeletedNode;
+                if (del && del.LedgerEntryType === "Escrow" && del.FinalFields && typeof del.FinalFields.Amount === "string") {
+                    releasedXrp += parseFloat(xrpl.dropsToXrp(del.FinalFields.Amount));
+                }
+            }
+            if (releasedXrp <= 0) return null;
+
+            const ev = {
+                id: txData.hash || `escrow_${now}_${Math.random().toString(36).slice(2, 7)}`,
+                ts: now,
+                horario: new Date(now).toLocaleTimeString('pt-BR'),
+                category: "ESCROW_RELEASE",
+                asset: "XRP",
+                amount: releasedXrp,
+                venueLabel: exchanges[destination] || "Escrow XRPL",
+                directionBias: "BEARISH_SUPPLY",
+                summary: `Desbloqueio Escrow: ${releasedXrp.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} XRP`
+            };
+            macroWhaleEvents.unshift(ev);
+            macroWhaleEvents = macroWhaleEvents.filter(item => now - item.ts <= WINDOW_24H_MS).slice(0, 100);
+            return ev;
+        }
+
+        // Ignora Payments híbridos que já cruzaram livro DEX (tratados em processarTradeMeta)
+        if (txData.SendMax || txData.Paths) return null;
+
+        const delivered = meta.delivered_amount || txData.Amount;
+        if (!delivered) return null;
+
+        let asset = null;
+        let amount = 0;
+
+        if (typeof delivered === "string") {
+            asset = "XRP";
+            amount = parseFloat(xrpl.dropsToXrp(delivered));
+        } else if (
+            typeof delivered === "object" &&
+            delivered.currency === config.CURRENCY_RLUSD &&
+            delivered.issuer === config.RLUSD_ISSUER
+        ) {
+            asset = "RLUSD";
+            amount = parseFloat(delivered.value);
+        }
+
+        if (!asset || !Number.isFinite(amount) || amount <= 0) return null;
+
+        // Detecção institucional direta de Mint / Burn no emissor RLUSD
+        if (asset === "RLUSD" && (account === config.RLUSD_ISSUER || destination === config.RLUSD_ISSUER)) {
+            const isMint = account === config.RLUSD_ISSUER;
+            const ev = {
+                id: txData.hash || `rlusd_${now}_${Math.random().toString(36).slice(2, 7)}`,
+                ts: now,
+                horario: new Date(now).toLocaleTimeString('pt-BR'),
+                category: isMint ? "RLUSD_MINT" : "RLUSD_BURN",
+                asset: "RLUSD",
+                amount,
+                venueLabel: "Ripple RLUSD Treasury",
+                directionBias: isMint ? "BULLISH_LIQUIDITY" : "BEARISH_LIQUIDITY",
+                summary: `${isMint ? "Emissão (Mint)" : "Resgate (Burn)"} RLUSD: $${amount.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`
+            };
+            macroWhaleEvents.unshift(ev);
+            macroWhaleEvents = macroWhaleEvents.filter(item => now - item.ts <= WINDOW_24H_MS).slice(0, 100);
+            return ev;
+        }
+
+        const threshold = asset === "XRP"
+            ? Number(runtimeConfig.whaleThresholdXrp || 25000)
+            : Number(runtimeConfig.whaleThresholdRlusd || 5000);
+
+        if (amount < threshold) return null;
+
+        const srcExchange = exchanges[account] || null;
+        const dstExchange = exchanges[destination] || null;
+
+        let category = "WHALE_TRANSFER";
+        let venueLabel = "Carteira Privada";
+        let directionBias = "NEUTRAL_TRANSFER";
+
+        if (dstExchange && !srcExchange) {
+            category = "CEX_INFLOW";
+            venueLabel = dstExchange;
+            directionBias = asset === "XRP" ? "BEARISH_INFLOW" : "BULLISH_BUYING_POWER";
+        } else if (srcExchange && !dstExchange) {
+            category = "CEX_OUTFLOW";
+            venueLabel = srcExchange;
+            directionBias = asset === "XRP" ? "BULLISH_HOLD" : "NEUTRAL_WITHDRAW";
+        } else if (!srcExchange && !dstExchange && hasDestTag) {
+            category = "CEX_INFLOW";
+            venueLabel = "Corretora (DestTag)";
+            directionBias = asset === "XRP" ? "BEARISH_INFLOW" : "BULLISH_BUYING_POWER";
+        }
+
+        const amountFormatted = asset === "XRP"
+            ? `${amount.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} XRP`
+            : `$${amount.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} RLUSD`;
+
+        const ev = {
+            id: txData.hash || `whale_${now}_${Math.random().toString(36).slice(2, 7)}`,
+            ts: now,
+            horario: new Date(now).toLocaleTimeString('pt-BR'),
+            category,
+            asset,
+            amount,
+            venueLabel,
+            directionBias,
+            summary: `${category} (${venueLabel}): ${amountFormatted}`
+        };
+
+        macroWhaleEvents.unshift(ev);
+        macroWhaleEvents = macroWhaleEvents.filter(item => now - item.ts <= WINDOW_24H_MS).slice(0, 100);
+        return ev;
+    } catch (_) {
+        return null;
+    }
+}
+
+function resumirMovimentacoesMacro() {
+    const now = Date.now();
+    macroWhaleEvents = macroWhaleEvents.filter(item => now - item.ts <= WINDOW_24H_MS);
+    const recent1h = macroWhaleEvents.filter(item => now - item.ts <= WINDOW_1H_MS);
+
+    let cexInflowXrp1h = 0;
+    let cexOutflowXrp1h = 0;
+    let cexInflowRlusd1h = 0;
+    let rlusdMint24h = 0;
+    let rlusdBurn24h = 0;
+    let escrowReleased24h = 0;
+
+    for (const ev of recent1h) {
+        if (ev.category === "CEX_INFLOW" && ev.asset === "XRP") cexInflowXrp1h += ev.amount;
+        else if (ev.category === "CEX_OUTFLOW" && ev.asset === "XRP") cexOutflowXrp1h += ev.amount;
+        else if (ev.category === "CEX_INFLOW" && ev.asset === "RLUSD") cexInflowRlusd1h += ev.amount;
+    }
+
+    for (const ev of macroWhaleEvents) {
+        if (ev.category === "RLUSD_MINT") rlusdMint24h += ev.amount;
+        else if (ev.category === "RLUSD_BURN") rlusdBurn24h += ev.amount;
+        else if (ev.category === "ESCROW_RELEASE") escrowReleased24h += ev.amount;
+    }
+
+    return {
+        cexInflowXrp1h,
+        cexOutflowXrp1h,
+        cexNetflowXrp1h: cexInflowXrp1h - cexOutflowXrp1h,
+        cexInflowRlusd1h,
+        rlusdMint24h,
+        rlusdBurn24h,
+        escrowReleased24h,
+        recentEvents: macroWhaleEvents.slice(0, 100)
+    };
+}
+
 function resumirFluxoLedger() {
     const now = Date.now();
     ledgerFlowEvents = ledgerFlowEvents.filter(ev => now - ev.ts <= WINDOW_300S_MS);
@@ -904,6 +1080,167 @@ function calcularConfluencia(localMidPrice, ref) {
     };
 }
 
+let macroOnChainState = {
+    updatedAtMs: 0,
+    rlusdCirculatingSupply: null,
+    xrpTotalGenesis: config.XRP_TOTAL_GENESIS || 100000000000,
+    xrpEscrowLocked: null,
+    xrpCirculatingEstimated: null,
+    xrpCexReservesTracked: null,
+    xrpSelfCustodyHoldEstimated: null,
+    cexSharePct: null,
+    holdSharePct: null,
+    globalVolume24hUsd: null,
+    dexVolume24hRlusd: 0,
+    dexGlobalSharePct: null,
+    sourceStatus: "INITIALIZING"
+};
+
+let isMacroWorkerRunning = false;
+
+async function atualizarContextoMacroOnChain(force = false) {
+    const now = Date.now();
+    if (isMacroWorkerRunning) return macroOnChainState;
+    if (!force && macroOnChainState.updatedAtMs > 0 && (now - macroOnChainState.updatedAtMs) < 60000) {
+        return macroOnChainState;
+    }
+
+    isMacroWorkerRunning = true;
+    try {
+        let rlusdSupply = macroOnChainState.rlusdCirculatingSupply;
+        let escrowLockedXrp = macroOnChainState.xrpEscrowLocked;
+        let cexTrackedXrp = macroOnChainState.xrpCexReservesTracked;
+        let globalVolUsd = macroOnChainState.globalVolume24hUsd;
+        let ledgerOk = false;
+
+        if (engine.client && engine.client.isConnected()) {
+            // 1. Supply Circulante de RLUSD diretamente do emissor oficial
+            try {
+                const gwRes = await engine.client.request({
+                    command: "gateway_balances",
+                    account: config.RLUSD_ISSUER,
+                    strict: true
+                });
+                const obligations = gwRes?.result?.obligations || {};
+                const rawSupply = obligations[config.RLUSD_ASCII] || obligations[config.CURRENCY_RLUSD] || null;
+                if (rawSupply !== null && Number.isFinite(Number(rawSupply))) {
+                    rlusdSupply = Math.abs(Number(rawSupply));
+                    ledgerOk = true;
+                }
+            } catch (_) { }
+
+            // 2. XRP bloqueado em contratos Escrow nas contas institucionais
+            try {
+                const escrowAccounts = Array.isArray(config.RIPPLE_ESCROW_ACCOUNTS) ? config.RIPPLE_ESCROW_ACCOUNTS : [];
+                let sumEscrowDrops = 0;
+                let queriedAnyEscrow = false;
+                for (const acc of escrowAccounts) {
+                    try {
+                        const objRes = await engine.client.request({
+                            command: "account_objects",
+                            account: acc,
+                            type: "escrow",
+                            limit: 100
+                        });
+                        const objs = objRes?.result?.account_objects || [];
+                        queriedAnyEscrow = true;
+                        for (const obj of objs) {
+                            if (typeof obj.Amount === "string") {
+                                sumEscrowDrops += Number(obj.Amount);
+                            }
+                        }
+                    } catch (_) { }
+                }
+                if (queriedAnyEscrow && sumEscrowDrops > 0) {
+                    escrowLockedXrp = Number(xrpl.dropsToXrp(String(Math.round(sumEscrowDrops))));
+                    ledgerOk = true;
+                }
+            } catch (_) { }
+
+            // 3. Reservas conhecidas de XRP em carteiras de corretoras (CEX)
+            try {
+                const cexAddresses = Object.keys(config.KNOWN_EXCHANGE_WALLETS || {});
+                let sumCexDrops = 0;
+                let queriedAnyCex = false;
+                for (const addr of cexAddresses) {
+                    try {
+                        const infoRes = await engine.client.request({
+                            command: "account_info",
+                            account: addr,
+                            ledger_index: "validated"
+                        });
+                        const bal = infoRes?.result?.account_data?.Balance;
+                        if (typeof bal === "string") {
+                            sumCexDrops += Number(bal);
+                            queriedAnyCex = true;
+                        }
+                    } catch (_) { }
+                }
+                if (queriedAnyCex && sumCexDrops > 0) {
+                    cexTrackedXrp = Number(xrpl.dropsToXrp(String(Math.round(sumCexDrops))));
+                    ledgerOk = true;
+                }
+            } catch (_) { }
+        }
+
+        // 4. Volume Global 24h (CEX + DEX) com timeout curto de 2.5s
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        try {
+            const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ripple&vs_currencies=usd&include_24hr_vol=true", {
+                signal: controller.signal
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const vol24 = Number(data?.ripple?.usd_24h_vol);
+                if (Number.isFinite(vol24) && vol24 > 0) {
+                    globalVolUsd = vol24;
+                }
+            }
+        } catch (_) {
+        } finally {
+            clearTimeout(timer);
+        }
+
+        const genesisXrp = Number(config.XRP_TOTAL_GENESIS || 100000000000);
+        const effectiveEscrow = Number.isFinite(escrowLockedXrp) ? escrowLockedXrp : 38000000000;
+        const circulatingXrp = Math.max(0, genesisXrp - effectiveEscrow);
+        const effectiveCex = Number.isFinite(cexTrackedXrp) ? cexTrackedXrp : 0;
+        const holdEstimated = Math.max(0, circulatingXrp - effectiveCex);
+
+        const cexSharePct = circulatingXrp > 0 && effectiveCex > 0
+            ? Number(((effectiveCex / circulatingXrp) * 100).toFixed(2))
+            : null;
+        const holdSharePct = cexSharePct !== null
+            ? Number((100 - cexSharePct).toFixed(2))
+            : null;
+
+        const dexVol24 = Number(totalVolumeRLUSDAcumulado || 0);
+        const dexGlobalSharePct = (globalVolUsd && globalVolUsd > 0 && dexVol24 > 0)
+            ? Number(((dexVol24 / globalVolUsd) * 100).toFixed(4))
+            : null;
+
+        macroOnChainState = {
+            updatedAtMs: now,
+            rlusdCirculatingSupply: rlusdSupply,
+            xrpTotalGenesis: genesisXrp,
+            xrpEscrowLocked: escrowLockedXrp,
+            xrpCirculatingEstimated: circulatingXrp,
+            xrpCexReservesTracked: cexTrackedXrp,
+            xrpSelfCustodyHoldEstimated: holdEstimated,
+            cexSharePct,
+            holdSharePct,
+            globalVolume24hUsd: globalVolUsd,
+            dexVolume24hRlusd: dexVol24,
+            dexGlobalSharePct,
+            sourceStatus: ledgerOk ? "XRPL_LEDGER_SYNCED" : "FALLBACK_CACHE"
+        };
+    } finally {
+        isMacroWorkerRunning = false;
+    }
+    return macroOnChainState;
+}
+
 const CANDLE_5M_BUCKET_MS = 5 * 60 * 1000;
 
 let exhaustionStreak = { side: null, count: 0 };
@@ -924,6 +1261,7 @@ function avaliarRadarExaustaoCorredor({
     slippageVenda,
     liquidityWalls = { bidWall: null, askWall: null },
     externalConfluence = { status: 'NO_REF', diffPercent: 0 },
+    macroContext = null,
     candleContext,
     timestampMs = Date.now()
 }) {
@@ -1280,6 +1618,10 @@ function avaliarRadarExaustaoCorredor({
         if (hasStaircaseMaturity && (candleBias === "TOP_EXHAUSTION_CONTEXT" || (c1 && (c1.isBearish || c1.positionInRangePct <= 45)) || (c5 && c5.isBearish))) topPrePts += 12;
         if (externalConfluence?.status === "LOCAL_PREMIUM" || cancelSpike) topPrePts += 6;
         if (vpinProxy60s >= 65 && cvd60s < 0) topPrePts += 6;
+        if (macroContext) {
+            if (Number(macroContext.cexNetflowXrp1h || 0) >= 50000) topPrePts += 8;
+            if (Number(macroContext.rlusdBurn24h || 0) > 0 || Number(macroContext.escrowReleased24h || 0) > 0) topPrePts += 5;
+        }
     }
 
     let bottomPrePts = 0;
@@ -1293,6 +1635,10 @@ function avaliarRadarExaustaoCorredor({
         if (hasStaircaseMaturity && (candleBias === "BOTTOM_EXHAUSTION_CONTEXT" || (c1 && (c1.isBullish || c1.positionInRangePct >= 55)) || (c5 && c5.isBullish))) bottomPrePts += 12;
         if (externalConfluence?.status === "LOCAL_DISCOUNT" || cancelSpike) bottomPrePts += 6;
         if (vpinProxy60s >= 65 && cvd60s > 0) bottomPrePts += 6;
+        if (macroContext) {
+            if (Number(macroContext.cexNetflowXrp1h || 0) <= -50000) bottomPrePts += 8;
+            if (Number(macroContext.rlusdMint24h || 0) > 0 || Number(macroContext.cexInflowRlusd1h || 0) >= 25000) bottomPrePts += 5;
+        }
     }
 
     const topPreExhaustionPct = Math.min(100, Math.round(topPrePts));
@@ -1773,6 +2119,7 @@ async function coletarDadosTelemetry(force = false) {
         const { candle1m, candle5m, candle15m, candle1h, dayRange } = atualizarCandlesAgregados(stabilizedMid, now);
         const candleContext = avaliarContextoCandles(stabilizedMid, candle1m, candle5m, candle15m, candle1h, dayRange);
         const externalConfluence = await obterReferenciaExternaXRP(stabilizedMid);
+        const macroWhaleSummary = resumirMovimentacoesMacro();
 
         const exhaustionRadar = avaliarRadarExaustaoCorredor({
             midPrice: stabilizedMid,
@@ -1790,6 +2137,7 @@ async function coletarDadosTelemetry(force = false) {
             slippageVenda: simulaVenda,
             liquidityWalls,
             externalConfluence,
+            macroContext: macroWhaleSummary,
             candleContext,
             timestampMs: now
         });
@@ -1851,6 +2199,8 @@ async function coletarDadosTelemetry(force = false) {
             externalConfluence,
             exhaustionRadar,
             riskSummary,
+            macroWhaleSummary,
+            macroOnChain: macroOnChainState,
             slippageCompra: simulaCompra,
             slippageVenda: simulaVenda,
             vwap: vwapAtual > 0 ? vwapAtual : null
@@ -1941,6 +2291,10 @@ function anexarListenersCliente() {
 
     engine.client.on("transaction", (tx) => {
         registrarFluxoLedger(tx);
+        const macroEvent = processarMovimentacaoMacroTx(tx);
+        if (macroEvent) {
+            io.emit('xrpl_macro_whale', macroEvent);
+        }
         const trade = processarTradeMeta(tx);
         if (trade) {
             tradeHistory.unshift(trade);
@@ -2027,6 +2381,9 @@ async function iniciarServidor() {
                 }));
                 io.emit('xrpl_trade_history', tradeHistory);
             }
+            if (Number.isFinite(Number(patch.whaleThresholdXrp))) {
+                runtimeConfig.whaleThresholdXrp = Math.max(100, Math.min(100000000, Number(patch.whaleThresholdXrp)));
+            }
             if (Number.isFinite(Number(patch.pollingIntervalMs))) {
                 runtimeConfig.pollingIntervalMs = Math.max(1500, Math.min(30000, Math.round(Number(patch.pollingIntervalMs))));
             }
@@ -2084,6 +2441,7 @@ async function iniciarServidor() {
             utcDayKey: currentUtcDayKey,
             nodeHealth: engine.getNodeHealthSummary(),
             riskSummary: latestTelemetrySnapshot?.riskSummary || null,
+            macroOnChain: macroOnChainState,
             runtimeConfig,
             dailySwings,
             pivotState,
@@ -2112,6 +2470,10 @@ async function iniciarServidor() {
     if (!IS_TEST_MOCK_MODE) {
         anexarListenersCliente();
         await assinarStreamsXRPL();
+        atualizarContextoMacroOnChain(true).catch(() => { });
+        setInterval(() => {
+            atualizarContextoMacroOnChain(false).catch(() => { });
+        }, 60000);
         lastLedgerClosedMs = Date.now();
 
         setInterval(async () => {
