@@ -262,7 +262,8 @@ function salvarEstadoTelemetriaJSON(force = false) {
             candles5m: candles5m.slice(-MAX_CANDLES_5M_STORED),
             candles15m: candles15m.slice(-MAX_CANDLES_15M_STORED),
             candles1h: candles1h.slice(-MAX_CANDLES_1H_STORED),
-            dayRangeState
+            dayRangeState,
+            macroWhaleEvents: Array.isArray(macroWhaleEvents) ? macroWhaleEvents.slice(0, 100) : []
         };
 
         const tmpFile = `${TELEMETRY_STATE_FILE}.tmp`;
@@ -284,6 +285,17 @@ function carregarEstadoTelemetriaJSON() {
         const raw = fs.readFileSync(TELEMETRY_STATE_FILE, 'utf8');
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return;
+
+        const macroCutoffMs = nowDate.getTime() - (24 * 60 * 60 * 1000);
+        if (Array.isArray(parsed.macroWhaleEvents)) {
+            macroWhaleEvents = parsed.macroWhaleEvents
+                .filter(ev =>
+                    ev &&
+                    Number.isFinite(Number(ev.ts)) &&
+                    Number(ev.ts) >= macroCutoffMs
+                )
+                .slice(0, 100);
+        }
 
         const isSameUtcDay = parsed.utcDayKey === todayKey;
 
