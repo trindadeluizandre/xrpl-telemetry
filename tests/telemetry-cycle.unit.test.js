@@ -11,7 +11,9 @@ const {
   avaliarCvdEAbsorcao,
   avaliarRadarExaustaoCorredor,
   avaliarContextoCandles,
-  atualizarCandlesAgregados
+  atualizarCandlesAgregados,
+  avaliarReguaMacroGlobal,
+  calcularConfluenciaDualScale
 } = require('../server');
 
 describe('Motor de Telemetria XRPL - Testes Unitários', () => {
@@ -67,5 +69,122 @@ describe('Motor de Telemetria XRPL - Testes Unitários', () => {
 
     const radar = avaliarRadarExaustaoCorredor(0.948, 0.948, 0.945, 1200, 0.5);
     assert.equal(typeof radar, 'object');
+  });
+
+  it('avalia a Regua Macro Global (0/6 a 6/6) em exaustao de fundo, exaustao de topo e zona neutra', () => {
+    const now = Date.now();
+    const baseHistory = [
+      { ts: now - 3600000, price: 0.9200 },
+      { ts: now - 1800000, price: 0.9000 }
+    ];
+    const baseRange = { high: 0.9200, low: 0.9000 };
+
+    const macroBuy = avaliarReguaMacroGlobal({
+      spotPrice: 0.9015,
+      spotHistory: baseHistory,
+      dayRange: baseRange,
+      macroSummary: {
+        cexNetflowXrp1h: -150000,
+        cexInflowRlusd1h: 1200000,
+        rlusdMint24h: 500000,
+        rlusdBurn24h: 0,
+        recentEvents: [
+          { ts: now - 60000, asset: 'RLUSD', amount: 250000, bias: 'BULLISH_BUYING_POWER' }
+        ]
+      },
+      externalConfluence: { diffPercent: -0.02 },
+      timestampMs: now
+    });
+
+    assert.equal(macroBuy.signal, 'MACRO_BUY_EXHAUSTION');
+    assert.equal(macroBuy.stage, 'ZONA_QUENTE_SUPORTE_GLOBAL');
+    assert.ok(macroBuy.score >= 4 && macroBuy.score <= 6);
+    assert.ok(macroBuy.progressPct <= 18);
+    assert.ok(macroBuy.preExhaustionPct >= 0 && macroBuy.preExhaustionPct <= 100);
+
+    const macroSell = avaliarReguaMacroGlobal({
+      spotPrice: 0.9185,
+      spotHistory: baseHistory,
+      dayRange: baseRange,
+      macroSummary: {
+        cexNetflowXrp1h: 220000,
+        cexInflowRlusd1h: 50000,
+        rlusdMint24h: 0,
+        rlusdBurn24h: 100000,
+        recentEvents: [
+          { ts: now - 60000, asset: 'XRP', amount: 220000, bias: 'BEARISH_INFLOW' }
+        ]
+      },
+      externalConfluence: { diffPercent: 0.03 },
+      timestampMs: now
+    });
+
+    assert.equal(macroSell.signal, 'MACRO_SELL_EXHAUSTION');
+    assert.equal(macroSell.stage, 'ZONA_FRIA_RESISTENCIA_GLOBAL');
+    assert.ok(macroSell.score >= 4 && macroSell.score <= 6);
+    assert.ok(macroSell.progressPct >= 82);
+
+    const macroNeutral = avaliarReguaMacroGlobal({
+      spotPrice: 0.9100,
+      spotHistory: baseHistory,
+      dayRange: baseRange,
+      macroSummary: {
+        cexNetflowXrp1h: 0,
+        cexInflowRlusd1h: 300000,
+        rlusdMint24h: 0,
+        rlusdBurn24h: 0,
+        recentEvents: []
+      },
+      externalConfluence: { diffPercent: 0 },
+      timestampMs: now
+    });
+
+    assert.equal(macroNeutral.signal, 'MACRO_NEUTRAL');
+    assert.equal(macroNeutral.stage, 'ZONA_MEDIA_MACRO');
+    assert.ok(macroNeutral.score <= 2);
+  });
+
+  it('calcula a Confluencia Dual-Scale e os percentuais de cota (100%, 40% e 0%)', () => {
+    const alignedBuy = calcularConfluenciaDualScale(
+      { signal: 'MACRO_BUY_EXHAUSTION', score: 5 },
+      { signal: 'BUY_REVERSAL_EXHAUSTION', score: 5 }
+    );
+    assert.equal(alignedBuy.alignment, 'ALIGNED_BUY');
+    assert.equal(alignedBuy.quotaAllocationPct, 100);
+
+    const alignedSell = calcularConfluenciaDualScale(
+      { signal: 'MACRO_SELL_EXHAUSTION', score: 4 },
+      { signal: 'SELL_REVERSAL_EXHAUSTION', score: 4 }
+    );
+    assert.equal(alignedSell.alignment, 'ALIGNED_SELL');
+    assert.equal(alignedSell.quotaAllocationPct, 100);
+
+    const primingBuy = calcularConfluenciaDualScale(
+      { signal: 'MACRO_WATCH_BOTTOM', score: 3 },
+      { signal: 'NEUTRAL', score: 1 }
+    );
+    assert.equal(primingBuy.alignment, 'MACRO_PRIMING_BUY');
+    assert.equal(primingBuy.quotaAllocationPct, 0);
+
+    const microTactical = calcularConfluenciaDualScale(
+      { signal: 'MACRO_NEUTRAL', score: 1 },
+      { signal: 'BUY_REVERSAL_EXHAUSTION', score: 4 }
+    );
+    assert.equal(microTactical.alignment, 'MICRO_ONLY_TACTICAL');
+    assert.equal(microTactical.quotaAllocationPct, 40);
+
+    const divergent = calcularConfluenciaDualScale(
+      { signal: 'MACRO_BUY_EXHAUSTION', score: 4 },
+      { signal: 'SELL_REVERSAL_EXHAUSTION', score: 4 }
+    );
+    assert.equal(divergent.alignment, 'DIVERGENT_CAUTION');
+    assert.equal(divergent.quotaAllocationPct, 0);
+
+    const neutralWait = calcularConfluenciaDualScale(
+      { signal: 'MACRO_NEUTRAL', score: 1 },
+      { signal: 'NEUTRAL', score: 1 }
+    );
+    assert.equal(neutralWait.alignment, 'NEUTRAL_WAIT');
+    assert.equal(neutralWait.quotaAllocationPct, 0);
   });
 });
