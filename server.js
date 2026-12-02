@@ -1029,9 +1029,21 @@ function detectarParedesLiquidez(bids, asks, midPrice) {
 
 let externalRefCache = { price: null, source: null, updatedAtMs: 0 };
 
+let externalSpotHistory = [];
+
+function registrarHistoricoSpotGlobal(spotPrice, nowMs = Date.now()) {
+    if (!Number.isFinite(spotPrice) || spotPrice <= 0) return;
+    const last = externalSpotHistory[externalSpotHistory.length - 1];
+    if (!last || (nowMs - last.ts) >= 5000 || Math.abs(spotPrice - last.price) > 0) {
+        externalSpotHistory.push({ ts: nowMs, price: spotPrice });
+    }
+    externalSpotHistory = externalSpotHistory.filter(item => (nowMs - item.ts) <= WINDOW_24H_MS);
+}
+
 async function obterReferenciaExternaXRP(localMidPrice) {
     const now = Date.now();
     if (externalRefCache.price && now - externalRefCache.updatedAtMs < 10000) {
+        registrarHistoricoSpotGlobal(externalRefCache.price, now);
         return calcularConfluencia(localMidPrice, externalRefCache);
     }
 
@@ -1047,6 +1059,7 @@ async function obterReferenciaExternaXRP(localMidPrice) {
             const spot = parseFloat(json?.data?.amount);
             if (Number.isFinite(spot) && spot > 0) {
                 externalRefCache = { price: spot, source: "Coinbase XRP-USD", updatedAtMs: now };
+                registrarHistoricoSpotGlobal(spot, now);
             }
         }
     } catch (_) {
@@ -1077,6 +1090,222 @@ function calcularConfluencia(localMidPrice, ref) {
         source: ref.source,
         diffPercent,
         status
+    };
+}
+
+function avaliarReguaMacroGlobal({
+    spotPrice,
+    spotHistory = [],
+    dayRange = null,
+    macroSummary = {},
+    macroOnChain = {},
+    externalConfluence = {},
+    timestampMs = Date.now()
+}) {
+    const currentPrice = Number(spotPrice);
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+        return {
+            signal: "MACRO_NEUTRAL",
+            score: 0,
+            maxScore: 6,
+            direction: "NEUTRAL",
+            progressPct: 50,
+            preExhaustionPct: 0,
+            stage: "AGUARDANDO_SPOT_GLOBAL",
+            macroHigh: null,
+            macroLow: null,
+            corridorPct: 0,
+            bounceFromLowPct: 0,
+            drawdownFromHighPct: 0,
+            netflowXrp1h: 0,
+            rlusdInflow1h: 0,
+            recentBullishFlow15m: 0,
+            recentBearishFlow15m: 0,
+            headline: "Aguardando referência de preço spot global para calcular a trajetória macro."
+        };
+    }
+
+    const recentSamples = (Array.isArray(spotHistory) ? spotHistory : [])
+        .filter(p => p && Number.isFinite(Number(p.price)) && Number(p.price) > 0 && (timestampMs - Number(p.ts || timestampMs)) <= WINDOW_24H_MS)
+        .map(p => Number(p.price));
+
+    let macroHigh = recentSamples.length > 0 ? Math.max(...recentSamples, currentPrice) : currentPrice;
+    let macroLow = recentSamples.length > 0 ? Math.min(...recentSamples, currentPrice) : currentPrice;
+
+    if (dayRange && Number.isFinite(Number(dayRange.high)) && Number(dayRange.high) > macroHigh) {
+        macroHigh = Number(dayRange.high);
+    }
+    if (dayRange && Number.isFinite(Number(dayRange.low)) && Number(dayRange.low) > 0 && Number(dayRange.low) < macroLow) {
+        macroLow = Number(dayRange.low);
+    }
+
+    const span = Math.max(macroHigh - macroLow, currentPrice * 0.0025);
+    const rawPosPct = ((currentPrice - macroLow) / span) * 100;
+    const progressPct = Math.max(0, Math.min(100, Math.round(rawPosPct)));
+    const corridorPct = macroLow > 0 ? Number((((macroHigh - macroLow) / macroLow) * 100).toFixed(2)) : 0;
+    const bounceFromLowPct = macroLow > 0 ? Number((((currentPrice - macroLow) / macroLow) * 100).toFixed(2)) : 0;
+    const drawdownFromHighPct = macroHigh > 0 ? Number((((macroHigh - currentPrice) / macroHigh) * 100).toFixed(2)) : 0;
+
+    const netflowXrp1h = Number(macroSummary?.cexNetflowXrp1h || 0);
+    const rlusdInflow1h = Number(macroSummary?.cexInflowRlusd1h || 0);
+    const rlusdMint24h = Number(macroSummary?.rlusdMint24h || 0);
+    const rlusdBurn24h = Number(macroSummary?.rlusdBurn24h || 0);
+    const recentEvents = Array.isArray(macroSummary?.recentEvents) ? macroSummary.recentEvents : [];
+
+    const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+    let recentBullishFlow15m = 0;
+    let recentBearishFlow15m = 0;
+
+    for (const ev of recentEvents) {
+        if (!ev || (timestampMs - Number(ev.ts || 0)) > FIFTEEN_MIN_MS) continue;
+        const usdEq = ev.asset === "RLUSD" ? Number(ev.amount || 0) : Number(ev.amount || 0) * currentPrice;
+        if (ev.bias === "BULLISH_HOLD" || ev.bias === "BULLISH_BUYING_POWER" || ev.bias === "BULLISH_SUPPLY") {
+            recentBullishFlow15m += usdEq;
+        } else if (ev.bias === "BEARISH_INFLOW" || ev.bias === "BEARISH_SUPPLY") {
+            recentBearishFlow15m += usdEq;
+        }
+    }
+
+    const isBottomRegion = progressPct <= 45;
+    const isTopRegion = progressPct >= 55;
+    const direction = isBottomRegion ? "DOWN" : isTopRegion ? "UP" : (netflowXrp1h > 0 ? "DOWN" : "UP");
+
+    let score = 0;
+    if (isBottomRegion) {
+        if (progressPct <= 25 && corridorPct >= 0.35) score += 1;
+        if (netflowXrp1h <= -100000 || (rlusdInflow1h >= 1000000 && rlusdInflow1h > Math.max(0, netflowXrp1h * currentPrice))) score += 1;
+        if (rlusdInflow1h >= 500000 || rlusdMint24h > rlusdBurn24h) score += 1;
+        if (recentBullishFlow15m > recentBearishFlow15m && recentBullishFlow15m >= 100000) score += 1;
+        if (bounceFromLowPct >= 0.15) score += 1;
+        if (Number(externalConfluence?.diffPercent || 0) <= 0.05) score += 1;
+    } else {
+        if (progressPct >= 75 && corridorPct >= 0.35) score += 1;
+        if (netflowXrp1h >= 150000) score += 1;
+        if (rlusdInflow1h < 250000 || rlusdBurn24h > rlusdMint24h) score += 1;
+        if (recentBearishFlow15m > recentBullishFlow15m && recentBearishFlow15m >= 150000) score += 1;
+        if (drawdownFromHighPct >= 0.15) score += 1;
+        if (Number(externalConfluence?.diffPercent || 0) >= -0.05) score += 1;
+    }
+
+    const extremityPct = isBottomRegion ? (100 - progressPct) : progressPct;
+    const preExhaustionPct = Math.max(0, Math.min(100, Math.round((extremityPct * 0.5) + ((score / 6) * 50))));
+
+    let stage = "ZONA_MEDIA_MACRO";
+    if (progressPct <= 18) stage = "ZONA_QUENTE_SUPORTE_GLOBAL";
+    else if (progressPct <= 38) stage = "TRANSICAO_SUPORTE_GLOBAL";
+    else if (progressPct >= 82) stage = "ZONA_FRIA_RESISTENCIA_GLOBAL";
+    else if (progressPct >= 62) stage = "TRANSICAO_RESISTENCIA_GLOBAL";
+
+    let signal = "MACRO_NEUTRAL";
+    if (isBottomRegion && score >= 4) signal = "MACRO_BUY_EXHAUSTION";
+    else if (!isBottomRegion && score >= 4) signal = "MACRO_SELL_EXHAUSTION";
+    else if (isBottomRegion && score === 3) signal = "MACRO_WATCH_BOTTOM";
+    else if (!isBottomRegion && score === 3) signal = "MACRO_WATCH_TOP";
+
+    let headline = "Fluxo institucional equilibrado no corredor global; aguardar acúmulo direcional.";
+    if (signal === "MACRO_BUY_EXHAUSTION") {
+        headline = `Exaustão vendedora macro (${score}/6): absorção institucional próxima ao suporte global ($${macroLow.toFixed(5)}).`;
+    } else if (signal === "MACRO_SELL_EXHAUSTION") {
+        headline = `Exaustão compradora macro (${score}/6): distribuição CEX ativa próxima à resistência global ($${macroHigh.toFixed(5)}).`;
+    } else if (signal === "MACRO_WATCH_BOTTOM") {
+        headline = `Pré-exaustão de fundo macro (${score}/6): poder de compra RLUSD/saques CEX em formação.`;
+    } else if (signal === "MACRO_WATCH_TOP") {
+        headline = `Pré-exaustão de topo macro (${score}/6): entradas de XRP em corretoras pressionando o topo global.`;
+    }
+
+    return {
+        signal,
+        score,
+        maxScore: 6,
+        direction,
+        progressPct,
+        preExhaustionPct,
+        stage,
+        macroHigh,
+        macroLow,
+        corridorPct,
+        bounceFromLowPct,
+        drawdownFromHighPct,
+        netflowXrp1h,
+        rlusdInflow1h,
+        recentBullishFlow15m: Math.round(recentBullishFlow15m),
+        recentBearishFlow15m: Math.round(recentBearishFlow15m),
+        headline
+    };
+}
+
+function calcularConfluenciaDualScale(macroRadar, microRadar) {
+    const macroScore = Number(macroRadar?.score || 0);
+    const microScore = Number(microRadar?.score || 0);
+    const macroSig = String(macroRadar?.signal || "MACRO_NEUTRAL");
+    const microSig = String(microRadar?.signal || "NEUTRAL");
+    const microEarly = String(microRadar?.earlyWarningState || "NEUTRAL");
+
+    const macroBull = macroSig === "MACRO_BUY_EXHAUSTION" || macroSig === "MACRO_WATCH_BOTTOM";
+    const macroBear = macroSig === "MACRO_SELL_EXHAUSTION" || macroSig === "MACRO_WATCH_TOP";
+    const microBull = microSig === "BUY_REVERSAL_EXHAUSTION" || microEarly === "WATCH_BOTTOM_REVERSAL" || microEarly === "CONFIRMED_BOTTOM_REVERSAL";
+    const microBear = microSig === "SELL_REVERSAL_EXHAUSTION" || microEarly === "WATCH_TOP_REVERSAL" || microEarly === "CONFIRMED_TOP_REVERSAL";
+
+    if (macroBull && microBull && macroScore >= 4 && microScore >= 4) {
+        return {
+            alignment: "ALIGNED_BUY",
+            badgeLabel: "CONFLUÊNCIA PLENA DE COMPRA · COTA 100%",
+            quotaAllocationPct: 100,
+            tone: "bull",
+            guidance: "Macro Global e Micro DEX confirmam exaustão de fundo simultânea; janela ótima para recompra integral de cota."
+        };
+    }
+    if (macroBear && microBear && macroScore >= 4 && microScore >= 4) {
+        return {
+            alignment: "ALIGNED_SELL",
+            badgeLabel: "CONFLUÊNCIA PLENA DE VENDA · COTA 100%",
+            quotaAllocationPct: 100,
+            tone: "bear",
+            guidance: "Macro Global e Micro DEX confirmam exaustão de topo simultânea; janela ótima para realização/venda de cota."
+        };
+    }
+    if ((macroBull && microBear) || (macroBear && microBull)) {
+        return {
+            alignment: "DIVERGENT_CAUTION",
+            badgeLabel: "DIVERGÊNCIA MACRO × MICRO · CAUTELA (0%)",
+            quotaAllocationPct: 0,
+            tone: "warn",
+            guidance: "Escala local oposta ao fluxo institucional global; evitar entradas agressivas até alinhamento das réguas."
+        };
+    }
+    if (macroBull && !microBull) {
+        return {
+            alignment: "MACRO_PRIMING_BUY",
+            badgeLabel: "MACRO PREPARANDO FUNDO · AGUARDAR GATILHO MICRO",
+            quotaAllocationPct: 0,
+            tone: "info",
+            guidance: "Absorção institucional detectada no painel global; aguarde a Régua Micro confirmar gatilho local para comprar."
+        };
+    }
+    if (macroBear && !microBear) {
+        return {
+            alignment: "MACRO_PRIMING_SELL",
+            badgeLabel: "MACRO PRESSIONANDO TOPO · PROTEGER COTAS",
+            quotaAllocationPct: 0,
+            tone: "warn",
+            guidance: "Fluxo global indica distribuição em corretoras; evite novas compras e prepare proteção se o Micro virar."
+        };
+    }
+    if (microBull || microBear) {
+        return {
+            alignment: "MICRO_ONLY_TACTICAL",
+            badgeLabel: "SINAL APENAS MICRO · COTA TÁTICA 40%",
+            quotaAllocationPct: 40,
+            tone: "info",
+            guidance: "Exaustão detectada apenas no livro local da DEX com Macro neutro; operar cota reduzida com alvo curto na VWAP."
+        };
+    }
+    return {
+        alignment: "NEUTRAL_WAIT",
+        badgeLabel: "AGUARDANDO EXAUSTÃO DUAL-SCALE · COTA 0%",
+        quotaAllocationPct: 0,
+        tone: "neutral",
+        guidance: "Nenhuma das escalas atingiu região de exaustão confirmada; manter cota em espera."
     };
 }
 
@@ -2251,6 +2480,19 @@ async function coletarDadosTelemetry(force = false) {
             timestampMs: now
         });
 
+        const macroRadar = avaliarReguaMacroGlobal({
+            spotPrice: externalConfluence?.price || stabilizedMid,
+            spotHistory: externalSpotHistory,
+            dayRange,
+            macroSummary: macroWhaleSummary,
+            macroOnChain: macroOnChainState,
+            macroRadar,
+            dualScaleConfluence,
+            externalConfluence,
+            timestampMs: now
+        });
+        const dualScaleConfluence = calcularConfluenciaDualScale(macroRadar, exhaustionRadar);
+
         const riskSummary = {
             marketRegime: candleContext.marketRegime,
             earlyWarningState: exhaustionRadar.earlyWarningState,
@@ -2258,6 +2500,10 @@ async function coletarDadosTelemetry(force = false) {
             preExhaustionSide: exhaustionRadar.preExhaustionSide,
             pauseNewBuysRecommended: exhaustionRadar.earlyWarningState === "WATCH_TOP_REVERSAL" || exhaustionRadar.earlyWarningState === "CONFIRMED_TOP_REVERSAL",
             favorableBottomEntry: exhaustionRadar.earlyWarningState === "WATCH_BOTTOM_REVERSAL" || exhaustionRadar.earlyWarningState === "CONFIRMED_BOTTOM_REVERSAL",
+            macroSignal: macroRadar.signal,
+            macroScore: macroRadar.score,
+            dualScaleAlignment: dualScaleConfluence.alignment,
+            quotaAllocationPct: dualScaleConfluence.quotaAllocationPct,
             headline: exhaustionRadar.plainExplanation
         };
 
@@ -2310,6 +2556,8 @@ async function coletarDadosTelemetry(force = false) {
             riskSummary,
             macroWhaleSummary,
             macroOnChain: macroOnChainState,
+            macroRadar: latestTelemetrySnapshot?.macroRadar || null,
+            dualScaleConfluence: latestTelemetrySnapshot?.dualScaleConfluence || null,
             slippageCompra: simulaCompra,
             slippageVenda: simulaVenda,
             vwap: vwapAtual > 0 ? vwapAtual : null
@@ -2689,5 +2937,7 @@ module.exports = {
     avaliarRadarExaustaoCorredor,
     avaliarContextoCandles,
     atualizarCandlesAgregados,
+    avaliarReguaMacroGlobal,
+    calcularConfluenciaDualScale,
     syncUtcCycle
 };
