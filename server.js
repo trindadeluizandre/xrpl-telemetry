@@ -56,7 +56,7 @@ let runtimeConfig = {
     slippageAmountRlusd: 1000,
     whaleThresholdRlusd: Math.max(parseFloat(process.env.WHALE_THRESHOLD_RLUSD || "5000"), 50),
     whaleThresholdXrp: Math.max(parseFloat(process.env.WHALE_THRESHOLD_XRP || "25000"), 100),
-    pollingIntervalMs: Math.max(parseInt(process.env.POLLING_INTERVAL_MS || "3000", 10), 1500),
+    pollingIntervalMs: Math.max(parseInt(process.env.POLLING_INTERVAL_MS || "5000", 10), 2500),
     emaTrendFilter: process.env.EMA_TREND_FILTER === "true",
     enableTelegramAlerts: process.env.ENABLE_TELEGRAM_ALERTS === "true"
 };
@@ -2124,6 +2124,25 @@ function avaliarContextoCandles(currentPrice, c1m, c5m, c15m) {
     };
 }
 
+let bookRpcGuardState = {
+    consecutiveErrors: 0,
+    cooldownUntilMs: 0,
+    lastErrorLogMs: 0
+};
+
+function getAdaptiveBookCadence() {
+    const baseInterval = Math.max(Number(runtimeConfig.pollingIntervalMs || 5000), 2500);
+    const health = engine.getNodeHealthSummary ? engine.getNodeHealthSummary() : {};
+    const rtt = Number(health?.activeRttMs);
+    const isHighLatency = Number.isFinite(rtt) && rtt > 700;
+    const isDegraded = bookRpcGuardState.consecutiveErrors > 0 || isHighLatency;
+
+    return {
+        minIntervalMs: isHighLatency ? Math.max(baseInterval * 2, 10000) : baseInterval,
+        bookLimit: isDegraded ? 12 : 20
+    };
+}
+
 async function coletarDadosTelemetry(force = false) {
     try {
         if (!engine.client || !engine.client.isConnected()) {
@@ -2131,8 +2150,12 @@ async function coletarDadosTelemetry(force = false) {
         }
 
         const now = Date.now();
-        const antiBurstDebounceMs = 450;
-        if (!force && now - lastTelemetryRunMs < antiBurstDebounceMs) {
+        if (!force && now < bookRpcGuardState.cooldownUntilMs) {
+            return null;
+        }
+
+        const { minIntervalMs, bookLimit } = getAdaptiveBookCadence();
+        if (!force && now - lastTelemetryRunMs < minIntervalMs) {
             return null;
         }
         lastTelemetryRunMs = now;
@@ -2142,15 +2165,18 @@ async function coletarDadosTelemetry(force = false) {
                 command: "book_offers",
                 taker_gets: { currency: config.CURRENCY_XRP },
                 taker_pays: { currency: config.CURRENCY_RLUSD, issuer: config.RLUSD_ISSUER },
-                limit: 20
+                limit: bookLimit
             }),
             engine.client.request({
                 command: "book_offers",
                 taker_gets: { currency: config.CURRENCY_RLUSD, issuer: config.RLUSD_ISSUER },
                 taker_pays: { currency: config.CURRENCY_XRP },
-                limit: 20
+                limit: bookLimit
             })
         ]);
+
+        bookRpcGuardState.consecutiveErrors = 0;
+        bookRpcGuardState.cooldownUntilMs = 0;
 
         const asks = asksResponse.result.offers || [];
         const bids = bidsResponse.result.offers || [];
@@ -2297,7 +2323,26 @@ async function coletarDadosTelemetry(force = false) {
         salvarEstadoTelemetriaJSON(false);
         return snapshotPayload;
     } catch (err) {
-        console.error("[ERRO TELEMETRIA]", err.message);
+        bookRpcGuardState.consecutiveErrors += 1;
+        const errMsg = String(err?.message || "UNKNOWN_RPC_ERROR");
+        const isOverloadOrTimeout = /too much load|too busy|timeout/i.test(errMsg);
+        const backoffMs = isOverloadOrTimeout
+            ? Math.min(12000 * Math.pow(2, bookRpcGuardState.consecutiveErrors - 1), 45000)
+            : Math.min(5000 * bookRpcGuardState.consecutiveErrors, 20000);
+        bookRpcGuardState.cooldownUntilMs = Date.now() + backoffMs;
+
+        const shortReason = /too much load/i.test(errMsg)
+            ? "RATE_LIMIT_TOO_MUCH_LOAD"
+            : /too busy/i.test(errMsg)
+                ? "SERVER_TOO_BUSY"
+                : /timeout/i.test(errMsg)
+                    ? "BOOK_OFFERS_TIMEOUT"
+                    : errMsg.slice(0, 120);
+
+        if (Date.now() - bookRpcGuardState.lastErrorLogMs > 5000) {
+            bookRpcGuardState.lastErrorLogMs = Date.now();
+            console.warn(`[BOOK RPC GUARD] ${shortReason} (#${bookRpcGuardState.consecutiveErrors}) -> pausa de ${(backoffMs / 1000).toFixed(0)}s (mantendo stream WSS ativo).`);
+        }
         return null;
     }
 }
@@ -2305,11 +2350,12 @@ async function coletarDadosTelemetry(force = false) {
 let isTelemetryRunning = false;
 let isReconnecting = false;
 let reconnectAttempt = 0;
+let lastConnectedAtMs = Date.now();
 let latestTelemetrySnapshot = null;
 let lastLedgerClosedMs = Date.now();
 
 async function executarCicloTelemetry(force = false) {
-    if (isTelemetryRunning) return;
+    if (isTelemetryRunning) return latestTelemetrySnapshot;
     isTelemetryRunning = true;
     try {
         const dados = await coletarDadosTelemetry(force);
@@ -2317,6 +2363,7 @@ async function executarCicloTelemetry(force = false) {
             latestTelemetrySnapshot = dados;
             io.emit('xrpl_telemetry', dados);
         }
+        return dados;
     } finally {
         isTelemetryRunning = false;
     }
@@ -2333,7 +2380,11 @@ function agendarReconexaoXRPL(motivo = "DISCONNECTED") {
     if (isReconnecting) return;
     isReconnecting = true;
 
-    const delayMs = Math.min(3000 * Math.pow(2, reconnectAttempt), 20000);
+    if (Date.now() - lastConnectedAtMs > 25000) {
+        reconnectAttempt = 0;
+    }
+
+    const delayMs = Math.min(3500 * Math.pow(2, reconnectAttempt), 30000);
     reconnectAttempt += 1;
 
     console.log(`[WSS FAILOVER] Motivo: ${motivo}. Tentativa #${reconnectAttempt} em ${(delayMs / 1000).toFixed(1)}s (selecionando nó por RTT)...`);
@@ -2345,11 +2396,15 @@ function agendarReconexaoXRPL(motivo = "DISCONNECTED") {
             await engine.connect();
             anexarListenersCliente();
             await assinarStreamsXRPL();
-            reconnectAttempt = 0;
+            lastConnectedAtMs = Date.now();
             lastLedgerClosedMs = Date.now();
+            bookRpcGuardState.consecutiveErrors = 0;
+            bookRpcGuardState.cooldownUntilMs = Date.now() + 1500;
             isReconnecting = false;
             console.log(`[RECONECTADO] Operando em ${engine.getCurrentServer()}`);
-            await executarCicloTelemetry(true);
+            setTimeout(() => {
+                executarCicloTelemetry(true).catch(() => { });
+            }, 1600);
         } catch (e) {
             console.error(`[FALHA RECONEXÃO] ${nextServer}: ${e.message}`);
             isReconnecting = false;
@@ -2398,11 +2453,12 @@ async function conectarComFallbackInicial() {
         try {
             console.log(`[CONECTANDO] Tentando ${servidorAtual} (timeout ${engine.connectionTimeoutMs}ms)...`);
             await engine.connect();
+            lastConnectedAtMs = Date.now();
             console.log(`[CONECTADO] Nó ativo: ${servidorAtual}`);
             return;
         } catch (err) {
             console.error(`[FALHA CONEXÃO] ${servidorAtual}: ${err.message}`);
-            engine.rotateServer();
+            await engine.rotateServer();
         }
     }
     throw new Error("Não foi possível conectar a nenhum servidor WSS da XRPL na inicialização.");
@@ -2428,12 +2484,16 @@ async function iniciarServidor() {
             utcDayKey: currentUtcDayKey,
             storageStats: obterResumoArmazenamento()
         });
-        const dadosIniciais = await coletarDadosTelemetry(true);
         if (tickHistory.length > 0) {
             socket.emit('xrpl_tick_history', tickHistory);
         }
-        if (dadosIniciais) {
-            socket.emit('xrpl_telemetry', dadosIniciais);
+        if (latestTelemetrySnapshot) {
+            socket.emit('xrpl_telemetry', latestTelemetrySnapshot);
+        } else {
+            const dadosIniciais = await executarCicloTelemetry(true);
+            if (dadosIniciais) {
+                socket.emit('xrpl_telemetry', dadosIniciais);
+            }
         }
         if (tradeHistory.length > 0) {
             socket.emit('xrpl_trade_history', tradeHistory);
@@ -2570,8 +2630,9 @@ async function iniciarServidor() {
                 agendarReconexaoXRPL("SILENT_LEDGER_TIMEOUT_45S");
                 return;
             }
-            const backupGapMs = Math.max(runtimeConfig.pollingIntervalMs * 2.5, 7500);
-            if (!isReconnecting && now - lastTelemetryRunMs >= backupGapMs) {
+            const { minIntervalMs } = getAdaptiveBookCadence();
+            const backupGapMs = Math.max(minIntervalMs * 2, 12000);
+            if (!isReconnecting && now >= bookRpcGuardState.cooldownUntilMs && now - lastTelemetryRunMs >= backupGapMs) {
                 await executarCicloTelemetry(false);
             }
         }, 5000);

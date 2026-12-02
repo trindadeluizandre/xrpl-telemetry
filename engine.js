@@ -53,6 +53,17 @@ class XRPLEngine {
         return client;
     }
 
+    async _disposeCurrentClient() {
+        const oldClient = this.client;
+        if (!oldClient) return;
+        try {
+            oldClient.removeAllListeners();
+            if (oldClient.isConnected()) {
+                await oldClient.disconnect();
+            }
+        } catch (_) { }
+    }
+
     getCurrentServer() {
         return this.servers[this.serverIndex] || "wss://xrplcluster.com";
     }
@@ -95,6 +106,7 @@ class XRPLEngine {
         }
 
         if (bestUrl) {
+            await this._disposeCurrentClient();
             this.serverIndex = this.servers.indexOf(bestUrl);
             this.client = this._createClient(bestUrl);
             return bestUrl;
@@ -112,7 +124,8 @@ class XRPLEngine {
         };
     }
 
-    rotateServer() {
+    async rotateServer() {
+        await this._disposeCurrentClient();
         if (this.servers.length > 1) {
             this.serverIndex = (this.serverIndex + 1) % this.servers.length;
         }
