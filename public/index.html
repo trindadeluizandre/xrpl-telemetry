@@ -884,14 +884,21 @@
                 <div
                     style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <div class="mono"
-                        style="font-size: 0.75em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-primary);">
-                        RÉGUA DE TRAJETÓRIA &amp; PRÉ-EXAUSTÃO MACRO GLOBAL:
+                        style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-primary);">
+                        <span data-doc-key="macro_trajectory_ruler">RÉGUA DE TRAJETÓRIA &amp; PRÉ-EXAUSTÃO MACRO
+                            GLOBAL:</span>
                         <span id="macroRulerSignalBadge" style="color: var(--accent-cyan);">NEUTRAL (0/6)</span>
+                        <span class="tooltip-icon" data-doc-key="macro_trajectory_ruler"
+                            style="cursor: pointer;">i</span>
                     </div>
-                    <span id="dualScaleConfluenceBadge" class="mono"
-                        style="font-size: 0.72em; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);">
-                        AGUARDANDO EXAUSTÃO DUAL-SCALE · COTA 0%
-                    </span>
+                    <div style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span id="dualScaleConfluenceBadge" class="mono" data-doc-key="dual_scale_confluence"
+                            style="font-size: 0.72em; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);">
+                            AGUARDANDO EXAUSTÃO DUAL-SCALE · COTA 0%
+                        </span>
+                        <span class="tooltip-icon" data-doc-key="dual_scale_confluence"
+                            style="cursor: pointer;">i</span>
+                    </div>
                 </div>
                 <div class="mono"
                     style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.72em; margin-top: 8px;">
@@ -3113,6 +3120,22 @@
             });
 
             const OPERATOR_DOCS_CATALOG = {
+                macro_trajectory_ruler: {
+                    category: "CAMADA MACRO · TRAJETÓRIA & FLUXO GLOBAL",
+                    title: "Régua de Trajetória & Pré-Exaustão Macro Global (0/6)",
+                    meaning: "Mede o posicionamento do preço spot internacional (Coinbase XRP-USD) dentro do corredor global de 24h (entre Suporte Global e Resistência Global) cruzado com fluxos institucionais on-chain (Netflow CEX 1h, RLUSD In 1h, Mint/Burn e movimentações Whale dos últimos 15 minutos).",
+                    interpret: "Marcador próximo de 0% (ZONA_QUENTE_SUPORTE_GLOBAL) indica preço comprimido no piso internacional; próximo de 100% (ZONA_FRIA_RESISTENCIA_GLOBAL) indica preço esticado no teto global. O placar de 0/6 a 6/6 pontua quantos fatores institucionais confirmam exaustão do movimento vigente (4/6 ou mais caracteriza exaustão macro confirmada).",
+                    usage: "Leia antes de observar a DEX local: use Suporte Global e Resistência Global para traçar as bordas macro no TradingView e evite comprar contra entradas pesadas de XRP em corretoras (CEX_INFLOW) no topo.",
+                    related: ["dual_scale_confluence", "confluencia", "radar_exaustao", "vwap"]
+                },
+                dual_scale_confluence: {
+                    category: "DECISÃO OPERACIONAL · CONFLUÊNCIA MACRO x MICRO",
+                    title: "Selo de Confluência Dual-Scale & Alocação de Cota",
+                    meaning: "Cruza automaticamente o placar institucional da Régua Macro Global (0/6) com o placar de microestrutura local da Régua Micro DEX (0/6) para classificar o regime de operação e sugerir o tamanho da cota.",
+                    interpret: "COTA 100% (Confluência Plena) ocorre quando Macro e Micro atingem exaustão simultânea (4/6 ou mais) na mesma direção. COTA TÁTICA 40% ocorre quando apenas o livro local da DEX (Micro >= 4/6) sinaliza exaustão com Macro neutro. COTA 0% indica espera ou cautela por divergência entre escalas.",
+                    usage: "Opere cota cheia apenas em confluência plena; utilize cota tática de 40% para tiros curtos até a VWAP quando o Macro estiver neutro e aguarde em 0% sempre que houver divergência entre fluxo global e livro local.",
+                    related: ["macro_trajectory_ruler", "radar_exaustao", "confluencia", "vwap"]
+                },
                 best_ask: {
                     category: "ZONA 1 · LIVRO DE OFERTAS (TOPO)",
                     title: "Best Ask (Melhor Oferta de Venda)",
@@ -3501,6 +3524,22 @@
                     lbl.title = 'Clique para entender este parâmetro e como calibrá-lo';
                     lbl.addEventListener('click', (e) => {
                         e.preventDefault();
+                        abrirPopoverDocumentacao(docKey);
+                    });
+                });
+
+                document.querySelectorAll('[data-doc-key]').forEach((el) => {
+                    const docKey = el.getAttribute('data-doc-key');
+                    if (!docKey || !OPERATOR_DOCS_CATALOG[docKey]) return;
+                    if (!el.classList.contains('tooltip-icon') && el.id !== 'dualScaleConfluenceBadge') {
+                        el.classList.add('doc-trigger-label');
+                    } else {
+                        el.style.cursor = 'pointer';
+                    }
+                    el.title = 'Clique para abrir o guia operacional detalhado';
+                    el.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
                         abrirPopoverDocumentacao(docKey);
                     });
                 });
