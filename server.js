@@ -2486,8 +2486,6 @@ async function coletarDadosTelemetry(force = false) {
             dayRange,
             macroSummary: macroWhaleSummary,
             macroOnChain: macroOnChainState,
-            macroRadar,
-            dualScaleConfluence,
             externalConfluence,
             timestampMs: now
         });
@@ -2556,8 +2554,8 @@ async function coletarDadosTelemetry(force = false) {
             riskSummary,
             macroWhaleSummary,
             macroOnChain: macroOnChainState,
-            macroRadar: latestTelemetrySnapshot?.macroRadar || null,
-            dualScaleConfluence: latestTelemetrySnapshot?.dualScaleConfluence || null,
+            macroRadar,
+            dualScaleConfluence,
             slippageCompra: simulaCompra,
             slippageVenda: simulaVenda,
             vwap: vwapAtual > 0 ? vwapAtual : null
