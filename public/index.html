@@ -1024,6 +1024,25 @@
                 style="font-size: 0.78em; color: var(--text-secondary); margin-top: 6px;">
                 Ciclo UTC: --- | Topos: 0 | Fundos: 0 | Reset: 00:00 UTC (21:00 BRT)
             </div>
+            <div id="dailySwingsLevelsBar" class="mono"
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--glass-border); background: rgba(15, 23, 42, 0.45); font-size: 0.76em;">
+                <div>
+                    <span style="color: var(--text-secondary); font-size: 0.9em;">RESISTÊNCIA GLOBAL (MACRO):</span>
+                    <div id="swingMacroResVal" class="ask" style="font-weight: 700; margin-top: 2px;">---</div>
+                </div>
+                <div>
+                    <span style="color: var(--text-secondary); font-size: 0.9em;">SUPORTE GLOBAL (MACRO):</span>
+                    <div id="swingMacroSupVal" class="bid" style="font-weight: 700; margin-top: 2px;">---</div>
+                </div>
+                <div>
+                    <span style="color: var(--text-secondary); font-size: 0.9em;">RESISTÊNCIA DEX (ÚLT. TOPO):</span>
+                    <div id="swingDexResVal" class="ask" style="font-weight: 700; margin-top: 2px;">---</div>
+                </div>
+                <div>
+                    <span style="color: var(--text-secondary); font-size: 0.9em;">SUPORTE DEX (ÚLT. FUNDO):</span>
+                    <div id="swingDexSupVal" class="bid" style="font-weight: 700; margin-top: 2px;">---</div>
+                </div>
+            </div>
             <table class="tape-table mono">
                 <thead>
                     <tr>
@@ -2795,7 +2814,10 @@
                     atualizarPainelMacroOnChain(data.macroOnChain, data.macroWhaleSummary, data.macroRadar, data.dualScaleConfluence);
 
                     if (Array.isArray(radar.dailySwings)) {
-                        renderizarDailySwingsServidor(radar.dailySwings, radar.utcDayKey || null, radar);
+                        renderizarDailySwingsServidor(radar.dailySwings, radar.utcDayKey || null, radar, {
+                            macroRadar: data.macroRadar || null,
+                            midPrice: data.midPrice || null
+                        });
                     }
 
                     const emaVal = calcularEMA9(data.midPrice);
@@ -3114,19 +3136,26 @@
                 if (!payload) return;
                 if (payload.config) preencherInputsConfig(payload.config);
                 if (payload.storageStats) atualizarResumoArmazenamentoUI(payload.storageStats);
-                renderizarDailySwingsServidor(payload.dailySwings || [], payload.utcDayKey || null, null);
+                renderizarDailySwingsServidor(payload.dailySwings || [], payload.utcDayKey || null, null, {
+                    macroRadar: payload.macroRadar || null,
+                    midPrice: payload.midPrice || null
+                });
             });
 
-            function renderizarDailySwingsServidor(swings, utcDayKey, radar) {
+            let lastSwingsMetaCache = null;
+
+            function renderizarDailySwingsServidor(swings, utcDayKey, radar, metaContext = null) {
                 if (!dailySwingsBody || !dailySwingsSummary) return;
 
                 const list = Array.isArray(swings) ? swings : [];
                 lastDailySwingsCache = list;
                 if (utcDayKey) lastUtcDayKeyCache = utcDayKey;
                 if (radar) lastRadarCache = radar;
+                if (metaContext) lastSwingsMetaCache = metaContext;
 
                 const effectiveDayKey = utcDayKey || lastUtcDayKeyCache || '---';
                 const effectiveRadar = radar || lastRadarCache || null;
+                const effectiveMeta = metaContext || lastSwingsMetaCache || {};
 
                 const topsCount = list.filter(item => item.kind === 'TOPO').length;
                 const bottomsCount = list.filter(item => item.kind === 'FUNDO').length;
@@ -3134,6 +3163,36 @@
 
                 dailySwingsSummary.innerText =
                     `Ciclo UTC: ${effectiveDayKey} | Topos: ${topsCount} | Fundos: ${bottomsCount} | Reset: 00:00 UTC (21:00 BRT)${phaseTxt}`;
+
+                const refMid = Number(effectiveMeta?.midPrice || 0);
+                const fmtLevelWithDist = (rawPrice) => {
+                    const p = Number(rawPrice);
+                    if (!Number.isFinite(p) || p <= 0) return '---';
+                    if (Number.isFinite(refMid) && refMid > 0) {
+                        const distPct = ((p - refMid) / refMid) * 100;
+                        const sign = distPct >= 0 ? '+' : '';
+                        return `$${p.toFixed(5)} (${sign}${distPct.toFixed(2)}%)`;
+                    }
+                    return `$${p.toFixed(5)}`;
+                };
+
+                const latestDexTop = list.find(item => item && item.kind === 'TOPO');
+                const latestDexBottom = list.find(item => item && item.kind === 'FUNDO');
+
+                const macroResPrice = effectiveMeta?.macroRadar?.macroHigh ?? null;
+                const macroSupPrice = effectiveMeta?.macroRadar?.macroLow ?? null;
+                const dexResPrice = latestDexTop?.price ?? effectiveRadar?.trailingHigh ?? null;
+                const dexSupPrice = latestDexBottom?.price ?? effectiveRadar?.trailingLow ?? null;
+
+                const macroResEl = document.getElementById('swingMacroResVal');
+                const macroSupEl = document.getElementById('swingMacroSupVal');
+                const dexResEl = document.getElementById('swingDexResVal');
+                const dexSupEl = document.getElementById('swingDexSupVal');
+
+                if (macroResEl) macroResEl.innerText = fmtLevelWithDist(macroResPrice);
+                if (macroSupEl) macroSupEl.innerText = fmtLevelWithDist(macroSupPrice);
+                if (dexResEl) dexResEl.innerText = fmtLevelWithDist(dexResPrice);
+                if (dexSupEl) dexSupEl.innerText = fmtLevelWithDist(dexSupPrice);
 
                 if (list.length === 0) {
                     dailySwingsCurrentPage = 1;
@@ -3194,7 +3253,7 @@
                         btn.style.cssText = `padding: 4px 10px; border-radius: 6px; border: 1px solid ${isActive ? 'rgba(0, 180, 216, 0.75)' : 'var(--glass-border)'}; background: ${isActive ? 'rgba(0, 180, 216, 0.22)' : 'rgba(7, 10, 17, 0.65)'}; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 0.9em; font-weight: ${isActive ? '700' : '500'}; cursor: pointer;`;
                         btn.addEventListener('click', () => {
                             dailySwingsCurrentPage = p;
-                            renderizarDailySwingsServidor(lastDailySwingsCache, lastUtcDayKeyCache, lastRadarCache);
+                            renderizarDailySwingsServidor(lastDailySwingsCache, lastUtcDayKeyCache, lastRadarCache, lastSwingsMetaCache);
                         });
                         dailySwingsPageButtons.appendChild(btn);
                     }
