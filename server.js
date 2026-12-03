@@ -1285,6 +1285,24 @@ function calcularConfluenciaDualScale(macroRadar, microRadar) {
             guidance: "Escala local oposta ao fluxo institucional global; evitar entradas agressivas até alinhamento das réguas."
         };
     }
+    if (macroBull && microBull) {
+        return {
+            alignment: "PARTIAL_ALIGNED_BUY",
+            badgeLabel: "ALINHAMENTO MACRO + PRÉ-MICRO · COTA TÁTICA 40%",
+            quotaAllocationPct: 40,
+            tone: "bull",
+            guidance: "Macro Global e pré-exaustão Micro apontam fundo na mesma direção; entrada tática de 40% aguardando confirmação plena (4/6)."
+        };
+    }
+    if (macroBear && microBear) {
+        return {
+            alignment: "PARTIAL_ALIGNED_SELL",
+            badgeLabel: "ALINHAMENTO MACRO + PRÉ-MICRO · COTA TÁTICA 40%",
+            quotaAllocationPct: 40,
+            tone: "bear",
+            guidance: "Macro Global e pré-exaustão Micro apontam topo na mesma direção; realização parcial de 40% aguardando confirmação plena (4/6)."
+        };
+    }
     if (macroBull && !microBull) {
         return {
             alignment: "MACRO_PRIMING_BUY",

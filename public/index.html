@@ -503,7 +503,96 @@
 
         <div class="mono"
             style="font-size: 0.72em; letter-spacing: 0.08em; color: var(--text-secondary); margin: 4px 0 10px 2px;">
-            ZONA 2 · NÚCLEO DE EXAUSTÃO, REVERSÃO &amp; GRÁFICO
+            ZONA 2 · NÚCLEO DUAL-SCALE (MACRO GLOBAL × MICRO DEX), REVERSÃO &amp; GRÁFICO
+        </div>
+
+        <div class="slippage-card" id="macroOnChainCard">
+            <div class="card-header">
+                <span class="title">INTELIGÊNCIA MACRO ON-CHAIN &amp; FLUXO GLOBAL (XRP / RLUSD)</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="macroSyncBadge" class="mono"
+                        style="font-size: 0.72em; color: var(--text-secondary);">SYNC:
+                        AGUARDANDO</span>
+                    <div class="tooltip-container">
+                        <span class="tooltip-icon">i</span>
+                        <div class="tooltip-box">Consolida o supply circulante de RLUSD (Mint/Burn), XRP travado em
+                            Escrow vs.
+                            livre, reservas conhecidas em corretoras (CEX) vs. autocustódia (Hold), volume global 24h e
+                            alertas
+                            em tempo real de transferências Whale.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="slippage-grid mono"
+                style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 10px;">
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">SUPPLY RLUSD / MINT-BURN 24H:</span>
+                    <div id="macroRlusdSupplyValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroRlusdFlowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Mint 24h: $0 | Burn 24h: $0</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">XRP ESCROW VS. CIRCULANTE:</span>
+                    <div id="macroXrpEscrowValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroXrpEscrowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Circulante est.: --- | Liberado 24h: 0 XRP</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">RESERVAS CEX VS. HOLD
+                        (AUTOCUSTÓDIA):</span>
+                    <div id="macroCexHoldValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroCexNetflowDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
+                        Netflow CEX 1h: 0 XRP | RLUSD In 1h: $0</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.75em; color: var(--text-secondary);">VOLUME GLOBAL 24H (CEX + DEX):</span>
+                    <div id="macroGlobalVolValue" style="font-weight: 700; margin-top: 4px;">---</div>
+                    <div id="macroDexShareDetail"
+                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">DEX
+                        XRPL 24h: $0.00 (---)</div>
+                </div>
+            </div>
+            <div id="macroTrajectoryRulerBox"
+                style="margin-top: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(15, 23, 42, 0.45);">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <div class="mono"
+                        style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-primary);">
+                        <span data-doc-key="macro_trajectory_ruler">RÉGUA DE TRAJETÓRIA &amp; PRÉ-EXAUSTÃO MACRO
+                            GLOBAL:</span>
+                        <span id="macroRulerSignalBadge" style="color: var(--accent-cyan);">NEUTRAL (0/6)</span>
+                        <span class="tooltip-icon" data-doc-key="macro_trajectory_ruler"
+                            style="cursor: pointer;">i</span>
+                    </div>
+                    <div style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span id="dualScaleConfluenceBadge" class="mono" data-doc-key="dual_scale_confluence"
+                            style="font-size: 0.72em; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);">
+                            AGUARDANDO EXAUSTÃO DUAL-SCALE · COTA 0%
+                        </span>
+                        <span class="tooltip-icon" data-doc-key="dual_scale_confluence"
+                            style="cursor: pointer;">i</span>
+                    </div>
+                </div>
+                <div class="mono"
+                    style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.72em; margin-top: 6px;">
+                    <span id="macroRulerLowLabel" style="color: #f87171;">SUPORTE GLOBAL: ---</span>
+                    <span id="macroRulerStageLabel" style="color: #38bdf8;">ETAPA: ZONA_MEDIA_MACRO (50%)</span>
+                    <span id="macroRulerHighLabel" style="color: #4ade80;">RESISTÊNCIA GLOBAL: ---</span>
+                </div>
+                <div
+                    style="position: relative; height: 10px; border-radius: 999px; margin-top: 5px; background: linear-gradient(90deg, rgba(239,68,68,0.45) 0%, rgba(245,158,11,0.35) 28%, rgba(148,163,184,0.25) 50%, rgba(56,189,248,0.35) 72%, rgba(34,197,94,0.45) 100%); border: 1px solid rgba(148, 163, 184, 0.25);">
+                    <div id="macroRulerMarker"
+                        style="position: absolute; top: -3px; left: 50%; transform: translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #38bdf8; border: 2px solid #0f172a; box-shadow: 0 0 8px rgba(56, 189, 248, 0.8); transition: left 0.35s ease;">
+                    </div>
+                </div>
+                <div id="macroRulerHeadline" class="mono"
+                    style="font-size: 0.74em; color: var(--text-secondary); margin-top: 6px;">
+                    Aguardando sincronização de fluxo institucional global e preço spot...
+                </div>
+            </div>
         </div>
 
         <div class="exhaustion-banner" id="exhaustionBanner">
@@ -601,28 +690,42 @@
         <div class="slippage-card" id="quotaDecisionCard">
             <div class="card-header">
                 <span class="title">APOIO OPERACIONAL DE COTA (VENDA / RECOMPRA XRP)</span>
-                <div class="tooltip-container">
-                    <span class="tooltip-icon">i</span>
-                    <div class="tooltip-box">Consolida qualidade da exaustão (score/confirmations/CVD), posição frente
-                        ao
-                        VWAP e níveis S/R (5m/15m/1h/D), além do custo de slippage e referência spot.</div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="quotaActionBadge" class="mono"
+                        style="font-size: 0.72em; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);">
+                        COTA 0% · MONITORANDO
+                    </span>
+                    <div class="tooltip-container">
+                        <span class="tooltip-icon">i</span>
+                        <div class="tooltip-box">Cruza os parâmetros ativos de calibração (Perna Mínima, Recúo/Repique,
+                            Velas 5m, OFI Threshold e EMA Filter) com a Régua Micro DEX, Régua Macro Global, níveis S/R,
+                            VWAP e Slippage para orientar entradas (recompra) e saídas (realização) de cota.</div>
+                    </div>
                 </div>
             </div>
             <div class="slippage-grid mono">
                 <div>
-                    <span style="font-size: 0.78em; color: var(--text-secondary);">LEITURA DE EXAUSTÃO & FLUXO:</span>
+                    <span style="font-size: 0.78em; color: var(--text-secondary);">DIRETRIZ OPERACIONAL &amp;
+                        FLUXO:</span>
                     <div id="quotaExhaustionReadout" style="font-weight: 700; margin-top: 4px;">AGUARDANDO SINAL</div>
                     <div id="quotaFlowReadout"
                         style="font-size: 0.75em; color: var(--text-secondary); margin-top: 4px;">
                         CVD 60s: $0.00 | VWAP: ---</div>
+                    <div id="quotaCalibReadout"
+                        style="font-size: 0.73em; color: var(--text-secondary); margin-top: 4px;">
+                        Calibração: Perna 0.00% / 1.20% | Velas 5m: 0/3 | OBI: ---</div>
                 </div>
                 <div>
-                    <span style="font-size: 0.78em; color: var(--text-secondary);">CONFLUÊNCIA S/R & EXECUÇÃO:</span>
+                    <span style="font-size: 0.78em; color: var(--text-secondary);">CONFLUÊNCIA S/R, GATILHO &amp;
+                        EXECUÇÃO:</span>
                     <div id="quotaSrReadout" style="font-weight: 700; margin-top: 4px;">S/R: ---</div>
                     <div id="quotaExecutionReadout"
                         style="font-size: 0.75em; color: var(--text-secondary); margin-top: 4px;">
                         Slippage: --- |
                         Spot: ---</div>
+                    <div id="quotaTriggerReadout"
+                        style="font-size: 0.73em; color: var(--text-secondary); margin-top: 4px;">
+                        Gatilhos (Compra / Venda): --- / ---</div>
                 </div>
             </div>
         </div>
@@ -830,128 +933,43 @@
             </div>
         </div>
 
-        <div class="slippage-card" id="macroOnChainCard">
-            <div class="card-header">
-                <span class="title">INTELIGÊNCIA MACRO ON-CHAIN &amp; FLUXO GLOBAL (XRP / RLUSD)</span>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span id="macroSyncBadge" class="mono"
-                        style="font-size: 0.72em; color: var(--text-secondary);">SYNC:
-                        AGUARDANDO</span>
-                    <div class="tooltip-container">
-                        <span class="tooltip-icon">i</span>
-                        <div class="tooltip-box">Consolida o supply circulante de RLUSD (Mint/Burn), XRP travado em
-                            Escrow vs.
-                            livre, reservas conhecidas em corretoras (CEX) vs. autocustódia (Hold), volume global 24h e
-                            alertas
-                            em tempo real de transferências Whale.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="slippage-grid mono"
-                style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 12px;">
-                <div>
-                    <span style="font-size: 0.75em; color: var(--text-secondary);">SUPPLY RLUSD / MINT-BURN 24H:</span>
-                    <div id="macroRlusdSupplyValue" style="font-weight: 700; margin-top: 4px;">---</div>
-                    <div id="macroRlusdFlowDetail"
-                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
-                        Mint 24h: $0 | Burn 24h: $0</div>
-                </div>
-                <div>
-                    <span style="font-size: 0.75em; color: var(--text-secondary);">XRP ESCROW VS. CIRCULANTE:</span>
-                    <div id="macroXrpEscrowValue" style="font-weight: 700; margin-top: 4px;">---</div>
-                    <div id="macroXrpEscrowDetail"
-                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
-                        Circulante est.: --- | Liberado 24h: 0 XRP</div>
-                </div>
-                <div>
-                    <span style="font-size: 0.75em; color: var(--text-secondary);">RESERVAS CEX VS. HOLD
-                        (AUTOCUSTÓDIA):</span>
-                    <div id="macroCexHoldValue" style="font-weight: 700; margin-top: 4px;">---</div>
-                    <div id="macroCexNetflowDetail"
-                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">
-                        Netflow CEX 1h: 0 XRP | RLUSD In 1h: $0</div>
-                </div>
-                <div>
-                    <span style="font-size: 0.75em; color: var(--text-secondary);">VOLUME GLOBAL 24H (CEX + DEX):</span>
-                    <div id="macroGlobalVolValue" style="font-weight: 700; margin-top: 4px;">---</div>
-                    <div id="macroDexShareDetail"
-                        style="font-size: 0.74em; color: var(--text-secondary); margin-top: 2px;">DEX
-                        XRPL 24h: $0.00 (---)</div>
-                </div>
-            </div>
-            <div id="macroTrajectoryRulerBox"
-                style="margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(15, 23, 42, 0.45);">
-                <div
-                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <div class="mono"
-                        style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-primary);">
-                        <span data-doc-key="macro_trajectory_ruler">RÉGUA DE TRAJETÓRIA &amp; PRÉ-EXAUSTÃO MACRO
-                            GLOBAL:</span>
-                        <span id="macroRulerSignalBadge" style="color: var(--accent-cyan);">NEUTRAL (0/6)</span>
-                        <span class="tooltip-icon" data-doc-key="macro_trajectory_ruler"
-                            style="cursor: pointer;">i</span>
-                    </div>
-                    <div style="display: inline-flex; align-items: center; gap: 6px;">
-                        <span id="dualScaleConfluenceBadge" class="mono" data-doc-key="dual_scale_confluence"
-                            style="font-size: 0.72em; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);">
-                            AGUARDANDO EXAUSTÃO DUAL-SCALE · COTA 0%
-                        </span>
-                        <span class="tooltip-icon" data-doc-key="dual_scale_confluence"
-                            style="cursor: pointer;">i</span>
-                    </div>
-                </div>
-                <div class="mono"
-                    style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.72em; margin-top: 8px;">
-                    <span id="macroRulerLowLabel" style="color: #f87171;">SUPORTE GLOBAL: ---</span>
-                    <span id="macroRulerStageLabel" style="color: #38bdf8;">ETAPA: ZONA_MEDIA_MACRO (50%)</span>
-                    <span id="macroRulerHighLabel" style="color: #4ade80;">RESISTÊNCIA GLOBAL: ---</span>
-                </div>
-                <div
-                    style="position: relative; height: 10px; border-radius: 999px; margin-top: 6px; background: linear-gradient(90deg, rgba(239,68,68,0.45) 0%, rgba(245,158,11,0.35) 28%, rgba(148,163,184,0.25) 50%, rgba(56,189,248,0.35) 72%, rgba(34,197,94,0.45) 100%); border: 1px solid rgba(148, 163, 184, 0.25);">
-                    <div id="macroRulerMarker"
-                        style="position: absolute; top: -3px; left: 50%; transform: translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #38bdf8; border: 2px solid #0f172a; box-shadow: 0 0 8px rgba(56, 189, 248, 0.8); transition: left 0.35s ease;">
-                    </div>
-                </div>
-                <div id="macroRulerHeadline" class="mono"
-                    style="font-size: 0.74em; color: var(--text-secondary); margin-top: 8px;">
-                    Aguardando sincronização de fluxo institucional global e preço spot...
-                </div>
-            </div>
-            <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--glass-border);">
-                <div class="mono" style="font-size: 0.73em; color: var(--text-secondary); margin-bottom: 6px;">
-                    RADAR DE MOVIMENTAÇÕES INSTITUCIONAIS, CEX INFLOW/OUTFLOW, MINT/BURN &amp; ESCROW (TEMPO REAL)
-                </div>
-                <table class="tape-table mono" style="margin-top: 4px;">
-                    <thead>
-                        <tr>
-                            <th>HORÁRIO</th>
-                            <th>EVENTO</th>
-                            <th>ORIGEM / DESTINO</th>
-                            <th>VOLUME</th>
-                            <th>VIÉS</th>
-                        </tr>
-                    </thead>
-                    <tbody id="macroWhaleFeedBody">
-                        <tr>
-                            <td colspan="5" style="text-align: center; color: var(--text-secondary);">Monitorando
-                                transferências Payment,
-                                Mint/Burn e EscrowFinish na XRPL...</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div
-                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
-                    <span id="macroWhalePageInfo" class="mono"
-                        style="font-size: 0.75em; color: var(--text-secondary);">Página 1 de 1 (0
-                        registros)</span>
-                    <div id="macroWhalePageButtons" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
-                </div>
-            </div>
-        </div>
-
         <div class="mono"
             style="font-size: 0.72em; letter-spacing: 0.08em; color: var(--text-secondary); margin: 8px 0 10px 2px;">
-            ZONA 4 · AUDITORIA DE FLUXO &amp; CICLO 24H
+            ZONA 4 · AUDITORIA DE FLUXO INSTITUCIONAL, TAPE &amp; CICLO 24H
+        </div>
+
+        <div class="tape-card">
+            <div class="card-header">
+                <span class="title">RADAR DE MOVIMENTAÇÕES INSTITUCIONAIS, CEX INFLOW/OUTFLOW, MINT/BURN &amp; ESCROW
+                    (TEMPO
+                    REAL)</span>
+            </div>
+            <table class="tape-table mono" style="margin-top: 4px;">
+                <thead>
+                    <tr>
+                        <th>HORÁRIO</th>
+                        <th>EVENTO</th>
+                        <th>ORIGEM / DESTINO</th>
+                        <th>VOLUME</th>
+                        <th>VIÉS</th>
+                    </tr>
+                </thead>
+                <tbody id="macroWhaleFeedBody">
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-secondary);">Monitorando
+                            transferências Payment,
+                            Mint/Burn e EscrowFinish na XRPL...</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
+                <span id="macroWhalePageInfo" class="mono"
+                    style="font-size: 0.75em; color: var(--text-secondary);">Página 1 de
+                    1 (0
+                    registros)</span>
+                <div id="macroWhalePageButtons" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+            </div>
         </div>
 
         <div class="tape-card">
@@ -2608,56 +2626,145 @@
                         }
                     }
 
+                    const qBadgeEl = document.getElementById('quotaActionBadge');
                     const qExEl = document.getElementById('quotaExhaustionReadout');
                     const qFlEl = document.getElementById('quotaFlowReadout');
+                    const qCalibEl = document.getElementById('quotaCalibReadout');
                     const qSrEl = document.getElementById('quotaSrReadout');
                     const qExReadEl = document.getElementById('quotaExecutionReadout');
+                    const qTrigEl = document.getElementById('quotaTriggerReadout');
+
+                    const cfg = data.config || {};
+                    const minLegCfg = Number(cfg.minLegPct) || 1.20;
+                    const confirmCfg = Number(cfg.reversalConfirmPct) || 0.25;
+                    const minCandlesCfg = Number(cfg.minCandles5m) || 3;
+                    const ofiThreshCfg = Number(cfg.ofiThreshold) || 0.55;
+                    const emaFilterActive = Boolean(cfg.emaTrendFilter);
+
+                    const macro = data.macroRadar || {};
+                    const dual = data.dualScaleConfluence || {};
+                    const macroScore = Number(macro.score || 0);
+                    const macroSig = String(macro.signal || 'MACRO_NEUTRAL');
+                    const macroPosPct = Number(macro.pctInCorridor ?? 50);
+
+                    const legDevAbs = Math.abs(Number(radar.devPct || 0));
+                    const legProgressPct = Math.min(100, Math.round((legDevAbs / Math.max(0.05, minLegCfg)) * 100));
+                    const candles5mCount = Number(radar.candlesInLeg5m || 0);
+                    const obi5Ratio = Number(data.obi5 ?? 50) / 100;
+                    const cvd60Val = Number(data.cvd60s || 0);
+                    const midPx = Number(data.midPrice || 0);
+
+                    const vwapInfo = resolverVwapEfetivo(data.vwap, data.midPrice);
+                    const refVwap = vwapInfo.value;
+                    const vwapDist = (refVwap && refVwap > 0 && midPx > 0)
+                        ? (((midPx - refVwap) / refVwap) * 100)
+                        : null;
+
+                    const emaAlignedUp = !emaFilterActive || (emaVal !== null && midPx >= emaVal);
+                    const emaAlignedDown = !emaFilterActive || (emaVal !== null && midPx <= emaVal);
+                    const bookBullish = obi5Ratio >= ofiThreshCfg;
+                    const bookBearish = obi5Ratio <= (1 - ofiThreshCfg);
+                    const legMature = legDevAbs >= minLegCfg && candles5mCount >= minCandlesCfg;
+
+                    let quotaPct = Number(dual.quotaAllocationPct ?? 0);
+                    let badgeText = `COTA ${quotaPct}% · AGUARDAR`;
+                    let badgeStyle = 'border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.14); color: var(--text-secondary);';
+                    let mainDecision = `CONSTRUINDO PERNA (${legProgressPct}% da meta · ${rScore}/${rMax})`;
+                    let mainClass = '';
+
+                    if ((radar.confirmed && rSig === 'SELL_REVERSAL_EXHAUSTION') || (rScore >= 4 && rSig === 'SELL_REVERSAL_EXHAUSTION')) {
+                        quotaPct = macroSig === 'MACRO_SELL_EXHAUSTION' && macroScore >= 4 ? 100 : Math.max(quotaPct, 60);
+                        badgeText = `REALIZAR VENDA · COTA ${quotaPct}%`;
+                        badgeStyle = 'border: 1px solid rgba(255, 77, 109, 0.75); background: rgba(255, 77, 109, 0.20); color: #ff4d6d;';
+                        mainDecision = `VENDA / REALIZAÇÃO DE TOPO (${rScore}/${rMax} · ${radar.confirmations || 1}x)`;
+                        mainClass = 'ask';
+                    } else if ((radar.confirmed && rSig === 'BUY_REVERSAL_EXHAUSTION') || (rScore >= 4 && rSig === 'BUY_REVERSAL_EXHAUSTION')) {
+                        quotaPct = macroSig === 'MACRO_BUY_EXHAUSTION' && macroScore >= 4 ? 100 : Math.max(quotaPct, 60);
+                        badgeText = `RECOMPRAR XRP · COTA ${quotaPct}%`;
+                        badgeStyle = 'border: 1px solid rgba(0, 230, 118, 0.75); background: rgba(0, 230, 118, 0.20); color: #00e676;';
+                        mainDecision = `RECOMPRA DE FUNDO CONFIRMADA (${rScore}/${rMax} · ${radar.confirmations || 1}x)`;
+                        mainClass = 'bid';
+                    } else if (radar.extendingLeg) {
+                        quotaPct = 0;
+                        badgeText = `EXTENSÃO ${radar.extendingLeg} · SEGURAR POSIÇÃO`;
+                        badgeStyle = 'border: 1px solid rgba(255, 159, 28, 0.75); background: rgba(255, 159, 28, 0.18); color: #ff9f1c;';
+                        mainDecision = `EXTENSÃO ${radar.extendingLeg} ATIVA (NÃO ANTECIPAR REVERSÃO)`;
+                        mainClass = radar.extendingLeg === 'TOP' ? 'bid' : 'ask';
+                    } else if (
+                        (srVol && srVol.nearResistance && (bookBearish || cvd60Val < 0)) ||
+                        (macroSig === 'MACRO_WATCH_TOP' && macroScore >= 3 && macroPosPct >= 70)
+                    ) {
+                        quotaPct = 0;
+                        badgeText = 'BLOQUEIO DE COMPRA · PROTEGER TOPO';
+                        badgeStyle = 'border: 1px solid rgba(255, 77, 109, 0.65); background: rgba(255, 77, 109, 0.15); color: #ff4d6d;';
+                        mainDecision = `ZONA DE RESISTÊNCIA / TOPO · PREPARAR REALIZAÇÃO (${rScore}/${rMax})`;
+                        mainClass = 'ask';
+                    } else if (
+                        (srVol && srVol.nearSupport && bookBullish && cvd60Val > 0 && emaAlignedUp) ||
+                        (macroSig === 'MACRO_WATCH_BOTTOM' && macroScore >= 3 && bookBullish && cvd60Val > 0)
+                    ) {
+                        quotaPct = legMature ? 60 : 40;
+                        badgeText = `ENTRADA TÁTICA · COTA ${quotaPct}%`;
+                        badgeStyle = 'border: 1px solid rgba(0, 230, 118, 0.65); background: rgba(0, 230, 118, 0.15); color: #00e676;';
+                        mainDecision = `SUPORTE COM FLUXO COMPRADOR · RECOMPRA TÁTICA (${rScore}/${rMax})`;
+                        mainClass = 'bid';
+                    } else if (legMature && (preSide === 'TOP' || prePct >= 75) && (bookBearish || cvd60Val <= 0)) {
+                        quotaPct = 40;
+                        badgeText = 'PRÉ-EXAUSTÃO TOPO · COTA PARCIAL 40%';
+                        badgeStyle = 'border: 1px solid rgba(255, 159, 28, 0.75); background: rgba(255, 159, 28, 0.18); color: #ff9f1c;';
+                        mainDecision = `PRÉ-EXAUSTÃO SUPERIOR (${prePct}%) · PREPARAR VENDA (${rScore}/${rMax})`;
+                        mainClass = 'ask';
+                    } else if (legMature && (preSide === 'BOTTOM' || prePct >= 75) && bookBullish && cvd60Val >= 0) {
+                        quotaPct = 40;
+                        badgeText = 'PRÉ-EXAUSTÃO FUNDO · COTA PARCIAL 40%';
+                        badgeStyle = 'border: 1px solid rgba(56, 189, 248, 0.75); background: rgba(56, 189, 248, 0.18); color: #38bdf8;';
+                        mainDecision = `PRÉ-EXAUSTÃO INFERIOR (${prePct}%) · PREPARAR COMPRA (${rScore}/${rMax})`;
+                        mainClass = 'bid';
+                    } else if (vwapDist !== null && Math.abs(vwapDist) <= 0.12 && !legMature) {
+                        quotaPct = 0;
+                        badgeText = 'COTA 0% · EQUILÍBRIO VWAP';
+                        mainDecision = `ZONA NEUTRA (VWAP) · AGUARDAR PERNA ≥ ${minLegCfg.toFixed(2)}% (${rScore}/${rMax})`;
+                        mainClass = '';
+                    } else {
+                        quotaPct = 0;
+                        const dirLabel = radar.direction === 'UP' ? 'ALTA' : radar.direction === 'DOWN' ? 'QUEDA' : 'MAPEAMENTO';
+                        badgeText = `COTA 0% · PERNA ${dirLabel} (${legProgressPct}%)`;
+                        mainDecision = `EM OBSERVAÇÃO · PERNA ${legDevAbs.toFixed(2)}%/${minLegCfg.toFixed(2)}% (${rScore}/${rMax})`;
+                        mainClass = '';
+                    }
+
+                    if (qBadgeEl) {
+                        qBadgeEl.innerText = badgeText;
+                        qBadgeEl.setAttribute('style', `font-size: 0.72em; font-weight: 700; padding: 2px 9px; border-radius: 999px; ${badgeStyle}`);
+                    }
 
                     if (qExEl) {
-                        const rSum = data.riskSummary || {};
-                        if (radar.confirmed && rSig === 'SELL_REVERSAL_EXHAUSTION') {
-                            qExEl.innerText = `VENDA / REALIZAÇÃO (${rScore}/${rMax} · ${radar.confirmations}x)`;
-                            qExEl.className = 'ask';
-                        } else if (radar.confirmed && rSig === 'BUY_REVERSAL_EXHAUSTION') {
-                            qExEl.innerText = `RECOMPRA XRP (${rScore}/${rMax} · ${radar.confirmations}x)`;
-                            qExEl.className = 'bid';
-                        } else if (radar.extendingLeg) {
-                            qExEl.innerText = `EXTENSÃO ${radar.extendingLeg} ATIVA (EVITAR SAÍDA PREMATURA)`;
-                            qExEl.className = radar.extendingLeg === 'TOP' ? 'bid' : 'ask';
-                        } else if (rSum.pauseNewBuysRecommended) {
-                            qExEl.innerText = `ALERTA DE TOPO · EVITAR NOVAS COMPRAS (${rScore}/${rMax})`;
-                            qExEl.className = 'ask';
-                        } else if (rSum.favorableBottomEntry) {
-                            qExEl.innerText = `ZONA DE FUNDO · OBSERVAR RECOMPRA (${rScore}/${rMax})`;
-                            qExEl.className = 'bid';
-                        } else {
-                            qExEl.innerText = `SEM EXAUSTÃO CONFIRMADA (${rScore}/${rMax})`;
-                            qExEl.className = '';
-                        }
+                        qExEl.innerText = mainDecision;
+                        qExEl.className = mainClass;
                     }
 
                     if (qFlEl) {
-                        const vwapInfo = resolverVwapEfetivo(data.vwap, data.midPrice);
-                        const refVwap = vwapInfo.value;
-                        const vwapDist = (refVwap && refVwap > 0 && data.midPrice)
-                            ? (((data.midPrice - refVwap) / refVwap) * 100)
-                            : null;
                         const tagVwap = vwapInfo.isFallbackMid ? 'VWAP(MID)' : vwapInfo.isCached ? 'VWAP(ÚLT)' : 'VWAP';
                         const vwapTxt = vwapDist !== null
                             ? `${vwapDist >= 0 ? '+' : ''}${vwapDist.toFixed(2)}% vs ${tagVwap}`
                             : 'VWAP: ---';
-                        qFlEl.innerText = `CVD 60s: ${formatSignedUsd(data.cvd60s)} | ${vwapTxt}`;
+                        qFlEl.innerText = `CVD 60s: ${formatSignedUsd(data.cvd60s)} | ${vwapTxt} | Macro: ${macroScore}/6 (${macroPosPct}%)`;
+                    }
+
+                    if (qCalibEl) {
+                        const emaTxt = emaFilterActive ? (emaAlignedUp ? 'EMA OK▲' : 'EMA▼') : 'EMA OFF';
+                        qCalibEl.innerText = `Calib: Perna ${legDevAbs.toFixed(2)}%/${minLegCfg.toFixed(2)}% · 5m ${candles5mCount}/${minCandlesCfg} · OBI ${(obi5Ratio * 100).toFixed(0)}% (alvo ${(ofiThreshCfg * 100).toFixed(0)}%) · ${emaTxt}`;
                     }
 
                     if (qSrEl) {
                         if (srVol && srVol.nearResistance) {
-                            qSrEl.innerText = `PRÓXIMO A RESISTÊNCIA (${srVol.nearestLevel?.label || 'RES'})`;
+                            qSrEl.innerText = `PRÓXIMO A RESISTÊNCIA (${srVol.nearestLevel?.label || 'RES'} · $${Number(srVol.nearestLevel?.price || 0).toFixed(5)})`;
                             qSrEl.className = 'ask';
                         } else if (srVol && srVol.nearSupport) {
-                            qSrEl.innerText = `PRÓXIMO A SUPORTE (${srVol.nearestLevel?.label || 'SUP'})`;
+                            qSrEl.innerText = `PRÓXIMO A SUPORTE (${srVol.nearestLevel?.label || 'SUP'} · $${Number(srVol.nearestLevel?.price || 0).toFixed(5)})`;
                             qSrEl.className = 'bid';
                         } else if (srVol && srVol.nearestLevel) {
-                            qSrEl.innerText = `Nível: ${srVol.nearestLevel.label} (${Number(srVol.nearestLevel.distPct).toFixed(2)}%)`;
+                            qSrEl.innerText = `Nível: ${srVol.nearestLevel.label} $${Number(srVol.nearestLevel.price).toFixed(5)} (${Number(srVol.nearestLevel.distPct).toFixed(2)}%)`;
                             qSrEl.className = '';
                         } else {
                             qSrEl.innerText = 'S/R: aguardando dados';
@@ -2673,7 +2780,15 @@
                         const spotTxt = (ext && ext.diffPercent !== null && ext.diffPercent !== undefined)
                             ? `${ext.diffPercent >= 0 ? '+' : ''}${Number(ext.diffPercent).toFixed(2)}%`
                             : 'N/D';
-                        qExReadEl.innerText = `Slippage C/V: ${bSlipTxt} / ${sSlipTxt} | Diff Spot: ${spotTxt}`;
+                        qExReadEl.innerText = `Slippage C/V: ${bSlipTxt} / ${sSlipTxt} | Diff Spot: ${spotTxt} | Conf: ≥${confirmCfg.toFixed(2)}%`;
+                    }
+
+                    if (qTrigEl) {
+                        const topTrig = Number(radar.resistanceTrigger || radar.trailingTrigger || 0);
+                        const botTrig = Number(radar.supportTrigger || radar.trailingTrigger || 0);
+                        const topTxt = topTrig > 0 ? `$${topTrig.toFixed(5)}` : '---';
+                        const botTxt = botTrig > 0 ? `$${botTrig.toFixed(5)}` : '---';
+                        qTrigEl.innerText = `Gatilhos Reversão (Topo/Venda vs Fundo/Compra): ${topTxt} / ${botTxt}`;
                     }
 
                     atualizarPainelMacroOnChain(data.macroOnChain, data.macroWhaleSummary, data.macroRadar, data.dualScaleConfluence);
