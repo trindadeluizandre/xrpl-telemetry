@@ -2647,9 +2647,9 @@
                     const macroSig = String(macro.signal || 'MACRO_NEUTRAL');
                     const macroPosPct = Number(macro.pctInCorridor ?? 50);
 
-                    const legDevAbs = Math.abs(Number(radar.devPct || 0));
+                    const legDevAbs = Math.abs(Number(radar.legMovePct ?? radar.moveFromLastPivotPct ?? 0));
                     const legProgressPct = Math.min(100, Math.round((legDevAbs / Math.max(0.05, minLegCfg)) * 100));
-                    const candles5mCount = Number(radar.candlesInLeg5m || 0);
+                    const candles5mCount = Number(radar.candles5mElapsed ?? 0);
                     const obi5Ratio = Number(data.obi5 ?? 50) / 100;
                     const cvd60Val = Number(data.cvd60s || 0);
                     const midPx = Number(data.midPrice || 0);
@@ -2727,7 +2727,8 @@
                         mainClass = '';
                     } else {
                         quotaPct = 0;
-                        const dirLabel = radar.direction === 'UP' ? 'ALTA' : radar.direction === 'DOWN' ? 'QUEDA' : 'MAPEAMENTO';
+                        const rDir = radar.trajectoryRuler?.direction || '';
+                        const dirLabel = rDir === 'UP' ? 'ALTA' : rDir === 'DOWN' ? 'QUEDA' : 'MAPEAMENTO';
                         badgeText = `COTA 0% · PERNA ${dirLabel} (${legProgressPct}%)`;
                         mainDecision = `EM OBSERVAÇÃO · PERNA ${legDevAbs.toFixed(2)}%/${minLegCfg.toFixed(2)}% (${rScore}/${rMax})`;
                         mainClass = '';
@@ -2784,8 +2785,8 @@
                     }
 
                     if (qTrigEl) {
-                        const topTrig = Number(radar.resistanceTrigger || radar.trailingTrigger || 0);
-                        const botTrig = Number(radar.supportTrigger || radar.trailingTrigger || 0);
+                        const topTrig = Number(radar.topTriggerPrice || radar.trailingStopPrice || 0);
+                        const botTrig = Number(radar.bottomTriggerPrice || radar.trailingStopPrice || 0);
                         const topTxt = topTrig > 0 ? `$${topTrig.toFixed(5)}` : '---';
                         const botTxt = botTrig > 0 ? `$${botTrig.toFixed(5)}` : '---';
                         qTrigEl.innerText = `Gatilhos Reversão (Topo/Venda vs Fundo/Compra): ${topTxt} / ${botTxt}`;
