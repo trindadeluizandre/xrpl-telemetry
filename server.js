@@ -33,18 +33,34 @@ let lastTelemetryRunMs = 0;
 let replaySessionBuffer = [];
 const MAX_REPLAY_FRAMES = 240;
 
+let midShiftBuffer = [];
+
 function calcularMidEstabilizado(rawMidPrice) {
     if (!Number.isFinite(rawMidPrice) || rawMidPrice <= 0) return rawMidPrice;
     const recentes = midPriceHistory.slice(-3).map(p => p.price).filter(p => Number.isFinite(p) && p > 0);
-    if (recentes.length < 2) return rawMidPrice;
+    if (recentes.length < 2) {
+        midShiftBuffer = [];
+        return rawMidPrice;
+    }
 
     const ordenados = [...recentes].sort((a, b) => a - b);
     const mediana = ordenados[Math.floor(ordenados.length / 2)];
     const desvioPct = mediana > 0 ? (Math.abs(rawMidPrice - mediana) / mediana) * 100 : 0;
 
     if (desvioPct > 0.35) {
+        midShiftBuffer.push(rawMidPrice);
+        if (midShiftBuffer.length > 3) midShiftBuffer.shift();
+        if (midShiftBuffer.length === 3) {
+            const refNovo = midShiftBuffer[1];
+            const consistente = midShiftBuffer.every(v => Math.abs((v - refNovo) / refNovo) * 100 <= 0.35);
+            if (consistente) {
+                midShiftBuffer = [];
+                return rawMidPrice;
+            }
+        }
         return mediana;
     }
+    midShiftBuffer = [];
     return rawMidPrice;
 }
 
@@ -127,8 +143,8 @@ function carregarEstadoSwingsJSON() {
         const raw = fs.readFileSync(SWINGS_PERSIST_FILE, 'utf8');
         const parsed = JSON.parse(raw);
 
-        if (parsed && parsed.utcDayKey === todayKey) {
-            dailySwings = Array.isArray(parsed.dailySwings) ? parsed.dailySwings.slice(0, 50) : [];
+        if (parsed && Array.isArray(parsed.dailySwings)) {
+            dailySwings = parsed.dailySwings.slice(0, 50);
             if (parsed.pivotState && typeof parsed.pivotState === 'object') {
                 pivotState = {
                     ...pivotState,
@@ -140,11 +156,11 @@ function carregarEstadoSwingsJSON() {
                 pivotState.lastPivotPrice = Number(ultimo.price);
                 pivotState.seeking = ultimo.kind === "TOPO" ? "BOTTOM" : "TOP";
             }
-            console.log(`[PERSISTENCIA JSON] Carregados ${dailySwings.length} swings do ciclo UTC ${todayKey}.`);
+            console.log(`[PERSISTENCIA JSON] Carregados ${dailySwings.length} swings contínuos (ciclo UTC ${todayKey}).`);
         } else {
             dailySwings = [];
             salvarEstadoSwingsJSON();
-            console.log(`[PERSISTENCIA JSON] Novo ciclo UTC ${todayKey} iniciado (reset 00:00 UTC).`);
+            console.log(`[PERSISTENCIA JSON] Estado contínuo iniciado (${todayKey}).`);
         }
     } catch (err) {
         console.error("[ERRO LEITURA JSON]", err.message);
@@ -297,8 +313,6 @@ function carregarEstadoTelemetriaJSON() {
                 .slice(0, 100);
         }
 
-        const isSameUtcDay = parsed.utcDayKey === todayKey;
-
         if (Array.isArray(parsed.tickHistory)) {
             tickHistory = parsed.tickHistory
                 .filter(t =>
@@ -325,8 +339,11 @@ function carregarEstadoTelemetriaJSON() {
         candles15m = filterContinuousCandles(parsed.candles15m, MAX_CANDLES_15M_STORED);
         candles1h = filterContinuousCandles(parsed.candles1h, MAX_CANDLES_1H_STORED);
 
-        if (parsed.dayRangeState && parsed.dayRangeState.dayKey === todayKey) {
-            dayRangeState = parsed.dayRangeState;
+        if (parsed.dayRangeState && Number.isFinite(Number(parsed.dayRangeState.high)) && Number.isFinite(Number(parsed.dayRangeState.low))) {
+            dayRangeState = {
+                ...parsed.dayRangeState,
+                dayKey: todayKey
+            };
         } else {
             dayRangeState = {
                 dayKey: null,
@@ -336,36 +353,34 @@ function carregarEstadoTelemetriaJSON() {
             };
         }
 
-        if (isSameUtcDay) {
-            const hasSeededHistory =
-                cvdRLUSD !== 0 ||
-                totalVolumeRLUSDAcumulado !== 0 ||
-                totalVolumeXRPAcumulado !== 0 ||
-                vwapAtual > 0;
+        const hasSeededHistory =
+            cvdRLUSD !== 0 ||
+            totalVolumeRLUSDAcumulado !== 0 ||
+            totalVolumeXRPAcumulado !== 0 ||
+            vwapAtual > 0;
 
-            if (!hasSeededHistory) {
-                const parsedCvd = Number(parsed.cvdRLUSD);
-                const parsedVolRlusd = Number(parsed.totalVolumeRLUSDAcumulado);
-                const parsedVolXrp = Number(parsed.totalVolumeXRPAcumulado);
-                const parsedVwap = Number(parsed.vwapAtual);
+        if (!hasSeededHistory) {
+            const parsedCvd = Number(parsed.cvdRLUSD);
+            const parsedVolRlusd = Number(parsed.totalVolumeRLUSDAcumulado);
+            const parsedVolXrp = Number(parsed.totalVolumeXRPAcumulado);
+            const parsedVwap = Number(parsed.vwapAtual);
 
-                if (Number.isFinite(parsedCvd)) cvdRLUSD = parsedCvd;
-                if (Number.isFinite(parsedVolRlusd) && parsedVolRlusd >= 0) totalVolumeRLUSDAcumulado = parsedVolRlusd;
-                if (Number.isFinite(parsedVolXrp) && parsedVolXrp >= 0) totalVolumeXRPAcumulado = parsedVolXrp;
+            if (Number.isFinite(parsedCvd)) cvdRLUSD = parsedCvd;
+            if (Number.isFinite(parsedVolRlusd) && parsedVolRlusd >= 0) totalVolumeRLUSDAcumulado = parsedVolRlusd;
+            if (Number.isFinite(parsedVolXrp) && parsedVolXrp >= 0) totalVolumeXRPAcumulado = parsedVolXrp;
 
-                if (totalVolumeXRPAcumulado > 0 && totalVolumeRLUSDAcumulado > 0) {
-                    vwapAtual = totalVolumeRLUSDAcumulado / totalVolumeXRPAcumulado;
-                } else if (Number.isFinite(parsedVwap) && parsedVwap > 0) {
-                    vwapAtual = parsedVwap;
-                }
-            }
-
-            if (Array.isArray(parsed.tradeHistory) && parsed.tradeHistory.length > 0 && tradeHistory.length === 0) {
-                tradeHistory = parsed.tradeHistory.slice(0, 15);
+            if (totalVolumeXRPAcumulado > 0 && totalVolumeRLUSDAcumulado > 0) {
+                vwapAtual = totalVolumeRLUSDAcumulado / totalVolumeXRPAcumulado;
+            } else if (Number.isFinite(parsedVwap) && parsedVwap > 0) {
+                vwapAtual = parsedVwap;
             }
         }
 
-        console.log(`[PERSISTENCIA TELEMETRIA] Carregados ${tickHistory.length} ticks e ${candles1m.length} velas 1m (ciclo ${todayKey}).`);
+        if (Array.isArray(parsed.tradeHistory) && parsed.tradeHistory.length > 0 && tradeHistory.length === 0) {
+            tradeHistory = parsed.tradeHistory.slice(0, 15);
+        }
+
+        console.log(`[PERSISTENCIA TELEMETRIA] Carregados ${tickHistory.length} ticks e ${candles1m.length} velas 1m (modo contínuo ${todayKey}).`);
     } catch (err) {
         console.error("[ERRO LEITURA TELEMETRIA JSON]", err.message);
     }
@@ -377,17 +392,9 @@ function syncUtcCycle(nowDate = new Date()) {
         currentUtcDayKey = dayKey;
     } else if (dayKey !== currentUtcDayKey) {
         currentUtcDayKey = dayKey;
-        dailySwings = [];
-        pivotState = {
-            seeking: "ANY",
-            lastPivotKind: null,
-            lastPivotPrice: null,
-            lastPivotCandle5mStartMs: null,
-            candidateHigh: null,
-            candidateLow: null,
-            legMovePct: 0,
-            phaseLabel: "AGUARDANDO_DADOS"
-        };
+        if (dayRangeState && dayRangeState.dayKey !== null) {
+            dayRangeState.dayKey = dayKey;
+        }
         const retentionCutoffMs = nowDate.getTime() - MAX_HISTORY_RETENTION_MS;
         const retentionCutoffSec = Math.floor(retentionCutoffMs / 1000);
         candles1m = candles1m.filter(c => c && Number(c.startMs) >= retentionCutoffMs).slice(-MAX_CANDLES_1M_STORED);
@@ -395,17 +402,6 @@ function syncUtcCycle(nowDate = new Date()) {
         candles15m = candles15m.filter(c => c && Number(c.startMs) >= retentionCutoffMs).slice(-MAX_CANDLES_15M_STORED);
         candles1h = candles1h.filter(c => c && Number(c.startMs) >= retentionCutoffMs).slice(-MAX_CANDLES_1H_STORED);
         tickHistory = tickHistory.filter(t => t && Number(t.timeSec) >= retentionCutoffSec).slice(-MAX_TICK_HISTORY);
-        tradeHistory = [];
-        cvdRLUSD = 0;
-        totalVolumeRLUSDAcumulado = 0;
-        totalVolumeXRPAcumulado = 0;
-        vwapAtual = 0;
-        dayRangeState = {
-            dayKey: null,
-            high: null,
-            low: null,
-            open: null
-        };
         salvarEstadoSwingsJSON();
         salvarEstadoTelemetriaJSON(true);
     }
@@ -2133,7 +2129,7 @@ function avaliarRadarExaustaoCorredor({
 
 function syncDayRange(price, timestampMs = Date.now()) {
     const dayKey = getUtcDayKey(new Date(timestampMs));
-    if (dayRangeState.dayKey !== dayKey || dayRangeState.high === null || dayRangeState.low === null) {
+    if (dayRangeState.high === null || dayRangeState.low === null) {
         dayRangeState = {
             dayKey,
             high: price,
@@ -2142,6 +2138,7 @@ function syncDayRange(price, timestampMs = Date.now()) {
         };
         return dayRangeState;
     }
+    dayRangeState.dayKey = dayKey;
     if (price > dayRangeState.high) dayRangeState.high = price;
     if (price < dayRangeState.low) dayRangeState.low = price;
     return dayRangeState;
