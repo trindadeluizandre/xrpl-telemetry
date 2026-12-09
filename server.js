@@ -47,14 +47,17 @@ function calcularMidEstabilizado(rawMidPrice) {
     const mediana = ordenados[Math.floor(ordenados.length / 2)];
     const desvioPct = mediana > 0 ? (Math.abs(rawMidPrice - mediana) / mediana) * 100 : 0;
 
-    if (desvioPct > 0.35) {
+    // Filtra apenas spikes isolados acima de 5% em um único tick;
+    // ao confirmar 2 leituras no novo patamar, limpa midPriceHistory para não reiniciar dente-de-serra.
+    if (desvioPct > 5.0) {
         midShiftBuffer.push(rawMidPrice);
-        if (midShiftBuffer.length > 3) midShiftBuffer.shift();
-        if (midShiftBuffer.length === 3) {
-            const refNovo = midShiftBuffer[1];
-            const consistente = midShiftBuffer.every(v => Math.abs((v - refNovo) / refNovo) * 100 <= 0.35);
+        if (midShiftBuffer.length > 2) midShiftBuffer.shift();
+        if (midShiftBuffer.length === 2) {
+            const refNovo = midShiftBuffer[0];
+            const consistente = Math.abs((rawMidPrice - refNovo) / refNovo) * 100 <= 1.5;
             if (consistente) {
                 midShiftBuffer = [];
+                midPriceHistory = [];
                 return rawMidPrice;
             }
         }
