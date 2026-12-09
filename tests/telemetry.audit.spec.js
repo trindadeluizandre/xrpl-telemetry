@@ -1,6 +1,10 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+
+process.env.TEST_MOCK_MODE = 'true';
+process.env.TELEMETRY_DATA_DIR = path.resolve(__dirname, '..', 'test-data');
+
 const {
   calcularSlippage,
   calcularOBI,

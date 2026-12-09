@@ -1,5 +1,18 @@
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const unitTestDataDir = path.resolve(__dirname, '..', 'test-data-unit');
+process.env.TEST_MOCK_MODE = 'true';
+process.env.TELEMETRY_DATA_DIR = unitTestDataDir;
+
+after(() => {
+  if (fs.existsSync(unitTestDataDir)) {
+    fs.rmSync(unitTestDataDir, { recursive: true, force: true });
+  }
+});
+
 const {
   syncUtcCycle,
   calcularMidEstabilizado,
