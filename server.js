@@ -435,7 +435,72 @@ function parseOffer(offer) {
     const valorRLUSD = parseFloat(objRLUSD.value);
     const precoUnitario = valorRLUSD / qttXRP;
 
-    return { qttXRP, valorRLUSD, precoUnitario };
+    return {
+        qttXRP,
+        valorRLUSD,
+        precoUnitario,
+        account: typeof offer.Account === 'string' ? offer.Account.trim() : null,
+        sequence: Number.isFinite(Number(offer.Sequence)) ? Number(offer.Sequence) : null
+    };
+}
+
+function construirLivroVisual(bids, asks, trackedWallet = "", maxLevels = 20) {
+    const walletNorm = typeof trackedWallet === 'string' ? trackedWallet.trim() : '';
+    const slicedBids = Array.isArray(bids) ? bids.slice(0, maxLevels) : [];
+    const slicedAsks = Array.isArray(asks) ? asks.slice(0, maxLevels) : [];
+
+    let cumBidXrp = 0;
+    let cumBidRlusd = 0;
+    const parsedBids = slicedBids.map((offer, idx) => {
+        const p = parseOffer(offer);
+        cumBidXrp += p.qttXRP;
+        cumBidRlusd += p.valorRLUSD;
+        return {
+            level: idx + 1,
+            price: p.precoUnitario,
+            volumeXrp: p.qttXRP,
+            volumeRlusd: p.valorRLUSD,
+            cumulativeXrp: cumBidXrp,
+            cumulativeRlusd: cumBidRlusd,
+            account: p.account,
+            sequence: p.sequence,
+            isOwnOrder: Boolean(walletNorm && p.account && p.account === walletNorm)
+        };
+    });
+
+    let cumAskXrp = 0;
+    let cumAskRlusd = 0;
+    const parsedAsks = slicedAsks.map((offer, idx) => {
+        const p = parseOffer(offer);
+        cumAskXrp += p.qttXRP;
+        cumAskRlusd += p.valorRLUSD;
+        return {
+            level: idx + 1,
+            price: p.precoUnitario,
+            volumeXrp: p.qttXRP,
+            volumeRlusd: p.valorRLUSD,
+            cumulativeXrp: cumAskXrp,
+            cumulativeRlusd: cumAskRlusd,
+            account: p.account,
+            sequence: p.sequence,
+            isOwnOrder: Boolean(walletNorm && p.account && p.account === walletNorm)
+        };
+    });
+
+    const maxLevelXrp = Math.max(
+        1,
+        ...parsedBids.map(b => b.volumeXrp),
+        ...parsedAsks.map(a => a.volumeXrp)
+    );
+
+    return {
+        defaultTrackedWallet: walletNorm || null,
+        maxLevelXrp,
+        totalCumulativeBidXrp: cumBidXrp,
+        totalCumulativeAskXrp: cumAskXrp,
+        bids: parsedBids,
+        asks: parsedAsks
+    };
 }
 
 function calcularSlippage(offers, targetRLUSD, bestPrice, isBuy) {
@@ -2471,6 +2536,8 @@ async function coletarDadosTelemetry(force = false) {
         const obiTop10 = calcularOBI(bids, asks, 10, 0);
         const obiTop20 = calcularOBI(bids, asks, 20, 0);
         const obiDecay = calcularOBI(bids, asks, 20, OBI_DECAY_LAMBDA);
+        const trackedWalletEnv = (process.env.TRACKED_WALLET_ADDRESS || process.env.XRPL_WALLET_ADDRESS || "").trim();
+        const orderBookVisual = construirLivroVisual(bids, asks, trackedWalletEnv, 20);
 
         const slipAmount = Math.max(Number(runtimeConfig.slippageAmountRlusd || 1000), 10);
         const simulaCompra = calcularSlippage(asks, slipAmount, bestAsk.precoUnitario, true);
@@ -2583,6 +2650,7 @@ async function coletarDadosTelemetry(force = false) {
             macroOnChain: macroOnChainState,
             macroRadar,
             dualScaleConfluence,
+            orderBookVisual,
             slippageCompra: simulaCompra,
             slippageVenda: simulaVenda,
             vwap: vwapAtual > 0 ? vwapAtual : null

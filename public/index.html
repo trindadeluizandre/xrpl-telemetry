@@ -300,6 +300,143 @@
             transition: width 0.4s ease;
         }
 
+        .orderbook-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--glass-shadow);
+        }
+
+        .ob-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0 14px 0;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+        }
+
+        .ob-wallet-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ob-wallet-input {
+            background: rgba(10, 15, 25, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            color: var(--text-primary);
+            padding: 5px 10px;
+            font-size: 0.78em;
+            width: 275px;
+        }
+
+        .ob-wallet-input:focus {
+            outline: none;
+            border-color: #ffd54f;
+        }
+
+        .ob-depth-chart-wrap {
+            width: 100%;
+            height: 155px;
+            background: rgba(8, 12, 20, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+            margin-bottom: 14px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .ob-own-orders-banner {
+            display: none;
+            margin-bottom: 12px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: rgba(255, 213, 79, 0.10);
+            border: 1px solid rgba(255, 213, 79, 0.35);
+            font-size: 0.78em;
+            color: #ffe082;
+        }
+
+        .ob-ladder-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.80em;
+        }
+
+        .ob-ladder-table th {
+            color: var(--text-secondary);
+            font-weight: 600;
+            padding: 7px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.88em;
+            letter-spacing: 0.03em;
+        }
+
+        .ob-ladder-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            position: relative;
+            vertical-align: middle;
+        }
+
+        .ob-cell-wrap {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .ob-bar-bid {
+            position: absolute;
+            top: 2px;
+            bottom: 2px;
+            right: 0;
+            background: rgba(0, 230, 118, 0.16);
+            border-radius: 3px 0 0 3px;
+            z-index: 1;
+            transition: width 0.3s ease;
+        }
+
+        .ob-bar-ask {
+            position: absolute;
+            top: 2px;
+            bottom: 2px;
+            left: 0;
+            background: rgba(255, 82, 82, 0.16);
+            border-radius: 0 3px 3px 0;
+            z-index: 1;
+            transition: width 0.3s ease;
+        }
+
+        .ob-own-tag {
+            display: inline-block;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(255, 213, 79, 0.22);
+            border: 1px solid #ffd54f;
+            color: #ffd54f;
+            font-size: 0.78em;
+            font-weight: 700;
+        }
+
+        .ob-own-cell-highlight {
+            box-shadow: inset 0 0 0 1px rgba(255, 213, 79, 0.55);
+            background: rgba(255, 213, 79, 0.06);
+        }
+
         .imbalance-sell {
             background: linear-gradient(90deg, #ff4d6d, #ff758f);
             height: 100%;
@@ -886,6 +1023,59 @@
             <div class="mono" id="obiMultiDetails"
                 style="font-size: 0.76em; color: var(--text-secondary); margin-top: 8px;">
                 Top 5 Bid: 50.0% | Top 20 Bid: 50.0% | Decay Bid: 50.0%
+            </div>
+        </div>
+
+        <div class="orderbook-card" id="visualOrderBookCard">
+            <div class="card-header">
+                <span class="title">LIVRO DE ORDENS VISUAL &amp; PROFUNDIDADE ACUMULADA (TOP 20 BIDS / ASKS)</span>
+                <div class="tooltip-container">
+                    <span class="tooltip-icon">i</span>
+                    <div class="tooltip-box">Exibe a curva acumulada de liquidez e os 20 primeiros níveis de compra e
+                        venda da
+                        DEX XRPL, destacando automaticamente as ordens ativas da carteira pública informada.</div>
+                </div>
+            </div>
+
+            <div class="ob-toolbar mono">
+                <div class="ob-wallet-group">
+                    <span style="font-size: 0.76em; color: var(--text-secondary);">RASTREAR CARTEIRA (r...):</span>
+                    <input type="text" id="trackedWalletInput" class="ob-wallet-input mono"
+                        placeholder="Cole seu endereço público XRPL (r...)" autocomplete="off" spellcheck="false" />
+                    <button type="button" id="saveTrackedWalletBtn" class="btn-secondary mono"
+                        style="padding: 5px 10px; font-size: 0.76em; cursor: pointer;">APLICAR</button>
+                    <button type="button" id="clearTrackedWalletBtn" class="btn-secondary mono"
+                        style="padding: 5px 8px; font-size: 0.76em; cursor: pointer;">LIMPAR</button>
+                </div>
+                <div id="obSummaryMeta" style="font-size: 0.76em; color: var(--text-secondary);">
+                    Spread: --- | Minhas Ordens: 0
+                </div>
+            </div>
+
+            <div id="obOwnOrdersBanner" class="ob-own-orders-banner mono"></div>
+
+            <div class="ob-depth-chart-wrap">
+                <svg id="obDepthSvg" width="100%" height="100%" viewBox="0 0 800 155" preserveAspectRatio="none"></svg>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="ob-ladder-table mono">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left; width: 28%;">QUANTIDADE (XRP)</th>
+                            <th style="text-align: right; width: 22%;">BID PRICE</th>
+                            <th style="text-align: left; width: 22%;">ASK PRICE</th>
+                            <th style="text-align: right; width: 28%;">QUANTIDADE (XRP)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="obLadderBody">
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-secondary); padding: 14px;">
+                                Aguardando ofertas do livro XRPL...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -2318,6 +2508,10 @@
                     const dec = data.obiDecay ? data.obiDecay.buyPercent.toFixed(1) : '50.0';
                     document.getElementById('obiMultiDetails').innerText = `Top 5 Bid: ${t5}% | Top 20 Bid: ${t20}% | Decay Bid: ${dec}%`;
 
+                    if (typeof renderizarLivroOrdensVisual === 'function') {
+                        renderizarLivroOrdensVisual(data);
+                    }
+
                     document.getElementById('cvdWindows').innerText = `60s: ${formatSignedUsd(data.cvd60s)} | 5m: ${formatSignedUsd(data.cvd300s)}`;
 
                     const signalEl = document.getElementById('flowSignal');
@@ -3721,6 +3915,215 @@
             }
 
             inicializarEnciclopediaPopovers();
+
+            (function initTrackedWalletControls() {
+                const inputEl = document.getElementById('trackedWalletInput');
+                const saveBtn = document.getElementById('saveTrackedWalletBtn');
+                const clearBtn = document.getElementById('clearTrackedWalletBtn');
+                if (!inputEl) return;
+
+                const saved = localStorage.getItem('xrpl_telemetry_tracked_wallet') || '';
+                if (saved) inputEl.value = saved;
+
+                if (saveBtn) {
+                    saveBtn.addEventListener('click', () => {
+                        const val = inputEl.value.trim();
+                        localStorage.setItem('xrpl_telemetry_tracked_wallet', val);
+                        if (window.__lastTelemetrySnapshot) {
+                            renderizarLivroOrdensVisual(window.__lastTelemetrySnapshot);
+                        }
+                    });
+                }
+
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', () => {
+                        inputEl.value = '';
+                        localStorage.removeItem('xrpl_telemetry_tracked_wallet');
+                        if (window.__lastTelemetrySnapshot) {
+                            renderizarLivroOrdensVisual(window.__lastTelemetrySnapshot);
+                        }
+                    });
+                }
+            })();
+
+            function formatQtyBook(val) {
+                const n = Number(val || 0);
+                if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+                if (n >= 10) return n.toFixed(2);
+                return n.toFixed(2);
+            }
+
+            function renderizarLivroOrdensVisual(data) {
+                window.__lastTelemetrySnapshot = data;
+                const ob = data && data.orderBookVisual;
+                const tbody = document.getElementById('obLadderBody');
+                const svg = document.getElementById('obDepthSvg');
+                const metaEl = document.getElementById('obSummaryMeta');
+                const bannerEl = document.getElementById('obOwnOrdersBanner');
+                const inputEl = document.getElementById('trackedWalletInput');
+                if (!ob || !tbody || !svg) return;
+
+                let activeWallet = (localStorage.getItem('xrpl_telemetry_tracked_wallet') || '').trim();
+                if (!activeWallet && ob.defaultTrackedWallet && inputEl && !inputEl.value) {
+                    activeWallet = ob.defaultTrackedWallet;
+                    inputEl.value = activeWallet;
+                }
+
+                const bids = (ob.bids || []).map(b => ({
+                    ...b,
+                    isOwnOrder: Boolean(activeWallet && b.account && b.account === activeWallet)
+                }));
+                const asks = (ob.asks || []).map(a => ({
+                    ...a,
+                    isOwnOrder: Boolean(activeWallet && a.account && a.account === activeWallet)
+                }));
+
+                const ownBids = bids.filter(b => b.isOwnOrder);
+                const ownAsks = asks.filter(a => a.isOwnOrder);
+                const totalOwn = ownBids.length + ownAsks.length;
+
+                if (metaEl) {
+                    const spreadStr = Number.isFinite(Number(data.spreadNominal))
+                        ? `$${Number(data.spreadNominal).toFixed(5)} (${Number(data.spreadPercentual || 0).toFixed(2)}%)`
+                        : '---';
+                    metaEl.innerHTML = `Spread: <strong>${spreadStr}</strong> | Minhas Ordens Ativas: <strong style="color:${totalOwn > 0 ? '#ffd54f' : 'inherit'}">${totalOwn}</strong>`;
+                }
+
+                if (bannerEl) {
+                    if (totalOwn > 0) {
+                        const items = [];
+                        ownBids.forEach(b => {
+                            const xrpAhead = Math.max(0, b.cumulativeXrp - b.volumeXrp);
+                            const distPct = data.bestBid > 0 ? ((b.price - data.bestBid) / data.bestBid) * 100 : 0;
+                            items.push(`COMPRA (Bid #${b.level}): ${formatQtyBook(b.volumeXrp)} XRP @ $${b.price.toFixed(5)} (${distPct.toFixed(2)}% vs Best Bid | Fila à frente: ${formatQtyBook(xrpAhead)} XRP)`);
+                        });
+                        ownAsks.forEach(a => {
+                            const xrpAhead = Math.max(0, a.cumulativeXrp - a.volumeXrp);
+                            const distPct = data.bestAsk > 0 ? ((a.price - data.bestAsk) / data.bestAsk) * 100 : 0;
+                            items.push(`VENDA (Ask #${a.level}): ${formatQtyBook(a.volumeXrp)} XRP @ $${a.price.toFixed(5)} (+${distPct.toFixed(2)}% vs Best Ask | Fila à frente: ${formatQtyBook(xrpAhead)} XRP)`);
+                        });
+                        bannerEl.style.display = 'block';
+                        bannerEl.innerHTML = `<strong>SUAS ORDENS NO LIVRO:</strong> ${items.join(' &nbsp;|&nbsp; ')}`;
+                    } else {
+                        bannerEl.style.display = 'none';
+                        bannerEl.innerHTML = '';
+                    }
+                }
+
+                const W = 800;
+                const H = 155;
+                const padBottom = 22;
+                const chartH = H - padBottom;
+                const maxCum = Math.max(
+                    1,
+                    bids.length > 0 ? bids[bids.length - 1].cumulativeXrp : 0,
+                    asks.length > 0 ? asks[asks.length - 1].cumulativeXrp : 0
+                );
+
+                let svgHtml = '';
+                [0.25, 0.5, 0.75].forEach(frac => {
+                    const y = (chartH * (1 - frac)).toFixed(1);
+                    const labelVal = formatQtyBook(maxCum * frac);
+                    svgHtml += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-width="1" />`;
+                    svgHtml += `<text x="6" y="${Number(y) - 3}" fill="rgba(160,174,192,0.7)" font-size="10" font-family="monospace">${labelVal}</text>`;
+                    svgHtml += `<text x="${W - 6}" y="${Number(y) - 3}" text-anchor="end" fill="rgba(160,174,192,0.7)" font-size="10" font-family="monospace">${labelVal}</text>`;
+                });
+
+                if (bids.length > 0) {
+                    const stepW = 390 / bids.length;
+                    let pts = `395,${chartH}`;
+                    let prevY = chartH;
+                    bids.forEach((b, i) => {
+                        const xStart = 395 - i * stepW;
+                        const xEnd = 395 - (i + 1) * stepW;
+                        const y = chartH - (b.cumulativeXrp / maxCum) * (chartH - 12);
+                        pts += ` ${xStart.toFixed(1)},${prevY.toFixed(1)} ${xStart.toFixed(1)},${y.toFixed(1)} ${xEnd.toFixed(1)},${y.toFixed(1)}`;
+                        prevY = y;
+                    });
+                    const areaPts = `${pts} 5,${chartH}`;
+                    svgHtml += `<polygon points="${areaPts}" fill="rgba(0, 230, 118, 0.16)" />`;
+                    svgHtml += `<polyline points="${pts}" fill="none" stroke="#00e676" stroke-width="2" />`;
+                }
+
+                if (asks.length > 0) {
+                    const stepW = 390 / asks.length;
+                    let pts = `405,${chartH}`;
+                    let prevY = chartH;
+                    asks.forEach((a, i) => {
+                        const xStart = 405 + i * stepW;
+                        const xEnd = 405 + (i + 1) * stepW;
+                        const y = chartH - (a.cumulativeXrp / maxCum) * (chartH - 12);
+                        pts += ` ${xStart.toFixed(1)},${prevY.toFixed(1)} ${xStart.toFixed(1)},${y.toFixed(1)} ${xEnd.toFixed(1)},${y.toFixed(1)}`;
+                        prevY = y;
+                    });
+                    const areaPts = `${pts} 795,${chartH}`;
+                    svgHtml += `<polygon points="${areaPts}" fill="rgba(255, 82, 82, 0.16)" />`;
+                    svgHtml += `<polyline points="${pts}" fill="none" stroke="#ff5252" stroke-width="2" />`;
+                }
+
+                const minBidPrice = bids.length > 0 ? `$${bids[bids.length - 1].price.toFixed(4)}` : '';
+                const midPriceLabel = Number.isFinite(Number(data.midPrice)) ? `$${Number(data.midPrice).toFixed(4)}` : '';
+                const maxAskPrice = asks.length > 0 ? `$${asks[asks.length - 1].price.toFixed(4)}` : '';
+                svgHtml += `<line x1="0" y1="${chartH}" x2="${W}" y2="${chartH}" stroke="rgba(255,255,255,0.12)" stroke-width="1" />`;
+                svgHtml += `<text x="12" y="${H - 6}" fill="rgba(160,174,192,0.85)" font-size="11" font-family="monospace">${minBidPrice}</text>`;
+                svgHtml += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="bold" font-family="monospace">${midPriceLabel}</text>`;
+                svgHtml += `<text x="${W - 12}" y="${H - 6}" text-anchor="end" fill="rgba(160,174,192,0.85)" font-size="11" font-family="monospace">${maxAskPrice}</text>`;
+                svg.innerHTML = svgHtml;
+
+                const rowCount = Math.max(bids.length, asks.length);
+                const maxVol = Math.max(1, Number(ob.maxLevelXrp || 1));
+                let rowsHtml = '';
+
+                for (let i = 0; i < rowCount; i++) {
+                    const b = bids[i];
+                    const a = asks[i];
+
+                    const bidWidth = b ? Math.min(100, (b.volumeXrp / maxVol) * 100).toFixed(1) : 0;
+                    const askWidth = a ? Math.min(100, (a.volumeXrp / maxVol) * 100).toFixed(1) : 0;
+
+                    const bidOwnClass = b && b.isOwnOrder ? 'ob-own-cell-highlight' : '';
+                    const askOwnClass = a && a.isOwnOrder ? 'ob-own-cell-highlight' : '';
+
+                    const bidQtyHtml = b
+                        ? `<div class="ob-bar-bid" style="width:${bidWidth}%"></div>
+                           <div class="ob-cell-wrap">
+                               <span>${formatQtyBook(b.volumeXrp)}</span>
+                               ${b.isOwnOrder ? '<span class="ob-own-tag">MINHA</span>' : ''}
+                           </div>`
+                        : '';
+
+                    const bidPriceHtml = b
+                        ? `<div class="ob-cell-wrap" style="justify-content:flex-end;">
+                               <span class="bid" style="font-weight:${b.isOwnOrder ? '700' : '500'}">${b.price.toFixed(5)}</span>
+                           </div>`
+                        : '';
+
+                    const askPriceHtml = a
+                        ? `<div class="ob-cell-wrap" style="justify-content:flex-start;">
+                               <span class="ask" style="font-weight:${a.isOwnOrder ? '700' : '500'}">${a.price.toFixed(5)}</span>
+                           </div>`
+                        : '';
+
+                    const askQtyHtml = a
+                        ? `<div class="ob-bar-ask" style="width:${askWidth}%"></div>
+                           <div class="ob-cell-wrap">
+                               ${a.isOwnOrder ? '<span class="ob-own-tag">MINHA</span>' : '<span></span>'}
+                               <span>${formatQtyBook(a.volumeXrp)}</span>
+                           </div>`
+                        : '';
+
+                    rowsHtml += `
+                        <tr>
+                            <td class="${bidOwnClass}">${bidQtyHtml}</td>
+                            <td class="${bidOwnClass}">${bidPriceHtml}</td>
+                            <td class="${askOwnClass}">${askPriceHtml}</td>
+                            <td class="${askOwnClass}">${askQtyHtml}</td>
+                        </tr>
+                    `;
+                }
+
+                tbody.innerHTML = rowsHtml;
+            }
         </script>
     </div>
 </body>
