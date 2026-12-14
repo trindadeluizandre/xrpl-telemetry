@@ -134,6 +134,31 @@ class XRPLEngine {
         return nextUrl;
     }
 
+    async switchToServer(targetUrl = null) {
+        if (!targetUrl || typeof targetUrl !== 'string' || !targetUrl.trim()) {
+            return this.rotateServer();
+        }
+        const cleanUrl = targetUrl.trim();
+        await this._disposeCurrentClient();
+        let idx = this.servers.indexOf(cleanUrl);
+        if (idx === -1) {
+            this.servers.push(cleanUrl);
+            idx = this.servers.length - 1;
+            if (!this.serverMetrics.has(cleanUrl)) {
+                this.serverMetrics.set(cleanUrl, {
+                    url: cleanUrl,
+                    rttMs: null,
+                    healthy: null,
+                    lastCheckedAt: null,
+                    lastError: null
+                });
+            }
+        }
+        this.serverIndex = idx;
+        this.client = this._createClient(cleanUrl);
+        return cleanUrl;
+    }
+
     async init() {
         const seed = process.env.PORTFOLIO_SEED;
 

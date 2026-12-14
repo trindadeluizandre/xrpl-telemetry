@@ -88,6 +88,66 @@ const SWINGS_PERSIST_DIR = process.env.TELEMETRY_DATA_DIR
     ? path.resolve(process.env.TELEMETRY_DATA_DIR)
     : path.join(__dirname, 'data');
 const SWINGS_PERSIST_FILE = path.join(SWINGS_PERSIST_DIR, 'daily_swings_24h.json');
+const RUNTIME_CONFIG_FILE = path.join(SWINGS_PERSIST_DIR, 'runtime_config.json');
+
+function salvarRuntimeConfigJSON() {
+    try {
+        if (!fs.existsSync(SWINGS_PERSIST_DIR)) {
+            fs.mkdirSync(SWINGS_PERSIST_DIR, { recursive: true });
+        }
+        const tmpFile = `${RUNTIME_CONFIG_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(runtimeConfig, null, 2), 'utf8');
+        fs.renameSync(tmpFile, RUNTIME_CONFIG_FILE);
+    } catch (err) {
+        console.error("[ERRO PERSISTENCIA RUNTIME_CONFIG]", err.message);
+    }
+}
+
+function carregarRuntimeConfigJSON() {
+    try {
+        if (!fs.existsSync(RUNTIME_CONFIG_FILE)) {
+            salvarRuntimeConfigJSON();
+            return;
+        }
+        const raw = fs.readFileSync(RUNTIME_CONFIG_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+
+        if (Number.isFinite(Number(parsed.minSwingLegPct))) {
+            runtimeConfig.minSwingLegPct = Math.max(0.10, Math.min(20.0, Number(parsed.minSwingLegPct)));
+        }
+        if (Number.isFinite(Number(parsed.reversalConfirmPct))) {
+            runtimeConfig.reversalConfirmPct = Math.max(0.05, Math.min(10.0, Number(parsed.reversalConfirmPct)));
+        }
+        if (Number.isFinite(Number(parsed.minCandles5mBetweenPivots))) {
+            runtimeConfig.minCandles5mBetweenPivots = Math.max(1, Math.min(30, Math.round(Number(parsed.minCandles5mBetweenPivots))));
+        }
+        if (Number.isFinite(Number(parsed.ofiThreshold))) {
+            runtimeConfig.ofiThreshold = Math.max(0.1, Math.min(0.99, Number(parsed.ofiThreshold)));
+        }
+        if (Number.isFinite(Number(parsed.slippageAmountRlusd))) {
+            runtimeConfig.slippageAmountRlusd = Math.max(10, Math.min(1000000, Number(parsed.slippageAmountRlusd)));
+        }
+        if (Number.isFinite(Number(parsed.whaleThresholdRlusd))) {
+            runtimeConfig.whaleThresholdRlusd = Math.max(50, Math.min(10000000, Number(parsed.whaleThresholdRlusd)));
+        }
+        if (Number.isFinite(Number(parsed.whaleThresholdXrp))) {
+            runtimeConfig.whaleThresholdXrp = Math.max(100, Math.min(100000000, Number(parsed.whaleThresholdXrp)));
+        }
+        if (Number.isFinite(Number(parsed.pollingIntervalMs))) {
+            runtimeConfig.pollingIntervalMs = Math.max(1500, Math.min(30000, Math.round(Number(parsed.pollingIntervalMs))));
+        }
+        if (typeof parsed.emaTrendFilter === 'boolean') {
+            runtimeConfig.emaTrendFilter = parsed.emaTrendFilter;
+        }
+        if (typeof parsed.enableTelegramAlerts === 'boolean') {
+            runtimeConfig.enableTelegramAlerts = parsed.enableTelegramAlerts;
+        }
+        console.log(`[PERSISTENCIA CONFIG] Parâmetros restaurados (EMA=${runtimeConfig.emaTrendFilter}, OFI=${runtimeConfig.ofiThreshold}).`);
+    } catch (err) {
+        console.error("[ERRO LEITURA RUNTIME_CONFIG]", err.message);
+    }
+}
 
 let currentUtcDayKey = null;
 let dailySwings = [];
@@ -147,7 +207,15 @@ function carregarEstadoSwingsJSON() {
         const parsed = JSON.parse(raw);
 
         if (parsed && Array.isArray(parsed.dailySwings)) {
-            dailySwings = parsed.dailySwings.slice(0, 50);
+            const fileDayKey = typeof parsed.utcDayKey === 'string' ? parsed.utcDayKey : null;
+            dailySwings = parsed.dailySwings
+                .filter(item => {
+                    if (!item || typeof item !== 'object') return false;
+                    if (typeof item.utcDayKey === 'string') return item.utcDayKey === todayKey;
+                    return fileDayKey === todayKey;
+                })
+                .slice(0, 50);
+
             if (parsed.pivotState && typeof parsed.pivotState === 'object') {
                 pivotState = {
                     ...pivotState,
@@ -159,11 +227,12 @@ function carregarEstadoSwingsJSON() {
                 pivotState.lastPivotPrice = Number(ultimo.price);
                 pivotState.seeking = ultimo.kind === "TOPO" ? "BOTTOM" : "TOP";
             }
-            console.log(`[PERSISTENCIA JSON] Carregados ${dailySwings.length} swings contínuos (ciclo UTC ${todayKey}).`);
+            salvarEstadoSwingsJSON();
+            console.log(`[PERSISTENCIA JSON] Carregados ${dailySwings.length} swings do ciclo UTC ${todayKey}.`);
         } else {
             dailySwings = [];
             salvarEstadoSwingsJSON();
-            console.log(`[PERSISTENCIA JSON] Estado contínuo iniciado (${todayKey}).`);
+            console.log(`[PERSISTENCIA JSON] Estado iniciado (${todayKey}).`);
         }
     } catch (err) {
         console.error("[ERRO LEITURA JSON]", err.message);
@@ -395,8 +464,12 @@ function syncUtcCycle(nowDate = new Date()) {
         currentUtcDayKey = dayKey;
     } else if (dayKey !== currentUtcDayKey) {
         currentUtcDayKey = dayKey;
-        if (dayRangeState && dayRangeState.dayKey !== null) {
+        dailySwings = dailySwings.filter(item => item && item.utcDayKey === dayKey);
+        if (dayRangeState && typeof dayRangeState === 'object') {
             dayRangeState.dayKey = dayKey;
+            dayRangeState.high = null;
+            dayRangeState.low = null;
+            dayRangeState.open = null;
         }
         const retentionCutoffMs = nowDate.getTime() - MAX_HISTORY_RETENTION_MS;
         const retentionCutoffSec = Math.floor(retentionCutoffMs / 1000);
@@ -433,15 +506,20 @@ async function enviarAlertaTelegramSeAtivo(item) {
 app.use(express.static('public'));
 
 function parseOffer(offer) {
-    const qttXRP = parseFloat(xrpl.dropsToXrp(typeof offer.TakerGets === 'string' ? offer.TakerGets : offer.TakerPays));
-    const objRLUSD = typeof offer.TakerGets === 'object' ? offer.TakerGets : offer.TakerPays;
-    const valorRLUSD = parseFloat(objRLUSD.value);
-    const precoUnitario = valorRLUSD / qttXRP;
+    const rawGets = offer.taker_gets_funded !== undefined ? offer.taker_gets_funded : offer.TakerGets;
+    const rawPays = offer.taker_pays_funded !== undefined ? offer.taker_pays_funded : offer.TakerPays;
+
+    const xrpRaw = typeof rawGets === 'string' ? rawGets : rawPays;
+    const objRLUSD = typeof rawGets === 'object' && rawGets !== null ? rawGets : rawPays;
+
+    const qttXRP = xrpRaw !== undefined && xrpRaw !== null ? parseFloat(xrpl.dropsToXrp(String(xrpRaw))) : 0;
+    const valorRLUSD = objRLUSD && objRLUSD.value !== undefined ? parseFloat(objRLUSD.value) : 0;
+    const precoUnitario = qttXRP > 0 && valorRLUSD > 0 ? (valorRLUSD / qttXRP) : 0;
 
     return {
-        qttXRP,
-        valorRLUSD,
-        precoUnitario,
+        qttXRP: Number.isFinite(qttXRP) && qttXRP > 0 ? qttXRP : 0,
+        valorRLUSD: Number.isFinite(valorRLUSD) && valorRLUSD > 0 ? valorRLUSD : 0,
+        precoUnitario: Number.isFinite(precoUnitario) && precoUnitario > 0 ? precoUnitario : 0,
         account: typeof offer.Account === 'string' ? offer.Account.trim() : null,
         sequence: Number.isFinite(Number(offer.Sequence)) ? Number(offer.Sequence) : null
     };
@@ -648,6 +726,27 @@ function processarTradeMeta(tx) {
         }
 
         if (amountXRP > 0 && amountRLUSD > 0) {
+            const txHash = transactionData.hash || tx.hash || null;
+            if (txHash) {
+                if (!global.__xrplTelemetryProcessedHashes) {
+                    global.__xrplTelemetryProcessedHashes = new Set();
+                }
+                if (global.__xrplTelemetryProcessedHashes.has(txHash)) {
+                    return null;
+                }
+                global.__xrplTelemetryProcessedHashes.add(txHash);
+                if (global.__xrplTelemetryProcessedHashes.size > 5000) {
+                    const oldestHash = global.__xrplTelemetryProcessedHashes.values().next().value;
+                    global.__xrplTelemetryProcessedHashes.delete(oldestHash);
+                }
+            }
+
+            const rawDateSec = Number(transactionData.date ?? tx.date);
+            const txDateObj = Number.isFinite(rawDateSec) && rawDateSec > 0
+                ? new Date((rawDateSec + 946684800) * 1000)
+                : (tx.close_time_iso ? new Date(tx.close_time_iso) : new Date());
+            const txTsMs = !Number.isNaN(txDateObj.getTime()) ? txDateObj.getTime() : Date.now();
+
             const price = amountRLUSD / amountXRP;
             const whaleMin = Math.max(Number(runtimeConfig.whaleThresholdRlusd || 5000), 50);
             const isWhale = amountRLUSD >= whaleMin;
@@ -656,18 +755,22 @@ function processarTradeMeta(tx) {
             cvdRLUSD += deltaRLUSD;
             tradeEventsWindow.push({ ts: Date.now(), deltaRLUSD });
 
+            if (!Array.isArray(global.__xrplDex24hWindow)) {
+                global.__xrplDex24hWindow = [];
+            }
+            global.__xrplDex24hWindow.push({ ts: txTsMs, volumeRLUSD: amountRLUSD });
+            const cutoff24h = Date.now() - WINDOW_24H_MS;
+            while (global.__xrplDex24hWindow.length > 0 && global.__xrplDex24hWindow[0].ts < cutoff24h) {
+                global.__xrplDex24hWindow.shift();
+            }
+
             totalVolumeRLUSDAcumulado += amountRLUSD;
             totalVolumeXRPAcumulado += amountXRP;
             if (totalVolumeXRPAcumulado > 0) {
                 vwapAtual = totalVolumeRLUSDAcumulado / totalVolumeXRPAcumulado;
             }
 
-            const rawDateSec = Number(transactionData.date ?? tx.date);
-            const timestamp = Number.isFinite(rawDateSec) && rawDateSec > 0
-                ? new Date((rawDateSec + 946684800) * 1000).toLocaleTimeString('pt-BR')
-                : (tx.close_time_iso
-                    ? new Date(tx.close_time_iso).toLocaleTimeString('pt-BR')
-                    : new Date().toLocaleTimeString('pt-BR'));
+            const timestamp = txDateObj.toLocaleTimeString('pt-BR');
 
             return {
                 timestamp,
@@ -678,7 +781,7 @@ function processarTradeMeta(tx) {
                 isWhale,
                 cvdRLUSD,
                 vwap: vwapAtual,
-                hash: transactionData.hash || tx.hash
+                hash: txHash
             };
         }
     } catch (e) {
@@ -1235,9 +1338,10 @@ function avaliarReguaMacroGlobal({
     for (const ev of recentEvents) {
         if (!ev || (timestampMs - Number(ev.ts || 0)) > FIFTEEN_MIN_MS) continue;
         const usdEq = ev.asset === "RLUSD" ? Number(ev.amount || 0) : Number(ev.amount || 0) * currentPrice;
-        if (ev.bias === "BULLISH_HOLD" || ev.bias === "BULLISH_BUYING_POWER" || ev.bias === "BULLISH_SUPPLY") {
+        const evBias = String(ev.directionBias || ev.bias || "");
+        if (evBias === "BULLISH_HOLD" || evBias === "BULLISH_BUYING_POWER" || evBias === "BULLISH_SUPPLY") {
             recentBullishFlow15m += usdEq;
-        } else if (ev.bias === "BEARISH_INFLOW" || ev.bias === "BEARISH_SUPPLY") {
+        } else if (evBias === "BEARISH_INFLOW" || evBias === "BEARISH_SUPPLY") {
             recentBearishFlow15m += usdEq;
         }
     }
@@ -1621,7 +1725,12 @@ async function atualizarContextoMacroOnChain(force = false) {
             ? Number((100 - cexSharePct).toFixed(2))
             : null;
 
-        const dexVol24 = Number(totalVolumeRLUSDAcumulado || 0);
+        const cutoff24hDex = now - WINDOW_24H_MS;
+        let dexVol24 = 0;
+        if (Array.isArray(global.__xrplDex24hWindow)) {
+            global.__xrplDex24hWindow = global.__xrplDex24hWindow.filter(item => item && item.ts >= cutoff24hDex);
+            dexVol24 = global.__xrplDex24hWindow.reduce((acc, item) => acc + Number(item.volumeRLUSD || 0), 0);
+        }
         const dexGlobalSharePct = (globalVolUsd && globalVolUsd > 0 && dexVol24 > 0)
             ? Number(((dexVol24 / globalVolUsd) * 100).toFixed(4))
             : null;
@@ -1913,8 +2022,11 @@ function avaliarRadarExaustaoCorredor({
 
         const decision = isSameOrDuplicate("TOPO", topPrice, legGainPct);
         if (!decision.skip) {
+            const swingDate = new Date(timestampMs);
             recordedSwing = {
-                timeLabel: formatUtcAndBrtTime(new Date(timestampMs)),
+                ts: timestampMs,
+                utcDayKey: getUtcDayKey(swingDate),
+                timeLabel: formatUtcAndBrtTime(swingDate),
                 kind: "TOPO",
                 price: Number(topPrice),
                 score,
@@ -1946,8 +2058,11 @@ function avaliarRadarExaustaoCorredor({
 
         const decision = isSameOrDuplicate("FUNDO", bottomPrice, legDropPct);
         if (!decision.skip) {
+            const swingDate = new Date(timestampMs);
             recordedSwing = {
-                timeLabel: formatUtcAndBrtTime(new Date(timestampMs)),
+                ts: timestampMs,
+                utcDayKey: getUtcDayKey(swingDate),
+                timeLabel: formatUtcAndBrtTime(swingDate),
                 kind: "FUNDO",
                 price: Number(bottomPrice),
                 score,
@@ -2463,7 +2578,7 @@ function getAdaptiveBookCadence() {
 
     return {
         minIntervalMs: isHighLatency ? Math.max(baseInterval * 2, 10000) : baseInterval,
-        bookLimit: isDegraded ? 12 : 20
+        bookLimit: 20
     };
 }
 
@@ -2789,6 +2904,82 @@ function anexarListenersCliente() {
     });
 }
 
+async function trocarServidorManualmente(targetUrl = null) {
+    if (IS_TEST_MOCK_MODE) {
+        const nextUrl = await engine.switchToServer(targetUrl);
+        return {
+            ok: true,
+            serverUrl: nextUrl,
+            nodeHealth: engine.getNodeHealthSummary()
+        };
+    }
+
+    if (isReconnecting) {
+        return {
+            ok: false,
+            error: 'RECONNECT_IN_PROGRESS',
+            serverUrl: engine.getCurrentServer(),
+            nodeHealth: engine.getNodeHealthSummary()
+        };
+    }
+
+    isReconnecting = true;
+    let nextServer = engine.getCurrentServer();
+    try {
+        nextServer = await engine.switchToServer(targetUrl);
+        await engine.connect();
+        anexarListenersCliente();
+        await assinarStreamsXRPL();
+        await engine.measureServerRTT(nextServer).catch(() => null);
+        lastConnectedAtMs = Date.now();
+        lastLedgerClosedMs = Date.now();
+        bookRpcGuardState.consecutiveErrors = 0;
+        bookRpcGuardState.cooldownUntilMs = 0;
+        isReconnecting = false;
+        console.log(`[HOT-SWAP WSS] Nó alternado manualmente para ${nextServer}`);
+        await executarCicloTelemetry(true).catch(() => null);
+        return {
+            ok: true,
+            serverUrl: nextServer,
+            nodeHealth: engine.getNodeHealthSummary()
+        };
+    } catch (err) {
+        console.error(`[ERRO HOT-SWAP WSS] ${nextServer}: ${err.message}`);
+        isReconnecting = false;
+        agendarReconexaoXRPL("MANUAL_SWITCH_FALLBACK");
+        return {
+            ok: false,
+            error: err.message,
+            serverUrl: engine.getCurrentServer(),
+            nodeHealth: engine.getNodeHealthSummary()
+        };
+    }
+}
+
+function zerarAcumuladoresSessao() {
+    cvdRLUSD = 0;
+    totalVolumeRLUSDAcumulado = 0;
+    totalVolumeXRPAcumulado = 0;
+    vwapAtual = 0;
+    tradeHistory = [];
+    tradeEventsWindow = [];
+    ledgerFlowEvents = [];
+    midPriceHistory = [];
+    midShiftBuffer = [];
+    salvarEstadoTelemetriaJSON(true);
+    io.emit('xrpl_trade_history', tradeHistory);
+    io.emit('session_accumulators_reset', {
+        ok: true,
+        resetAtMs: Date.now()
+    });
+    return {
+        ok: true,
+        cvdRLUSD,
+        vwapAtual,
+        resetAtMs: Date.now()
+    };
+}
+
 async function conectarComFallbackInicial() {
     await engine.selectFastestServer(false);
     const totalTentativas = Math.max(engine.servers.length * 2, 4);
@@ -2817,6 +3008,7 @@ async function iniciarServidor() {
         await carregarHistoricoExecucoes();
     }
 
+    carregarRuntimeConfigJSON();
     carregarEstadoSwingsJSON();
     carregarEstadoTelemetriaJSON();
 
@@ -2880,6 +3072,7 @@ async function iniciarServidor() {
             if (typeof patch.enableTelegramAlerts === 'boolean') {
                 runtimeConfig.enableTelegramAlerts = patch.enableTelegramAlerts;
             }
+            salvarRuntimeConfigJSON();
             io.emit('runtime_config_state', {
                 config: runtimeConfig,
                 dailySwings,
@@ -2899,6 +3092,20 @@ async function iniciarServidor() {
             io.emit('xrpl_tick_history_replaced', tickHistory);
             io.emit('telemetry_storage_stats', stats);
             await executarCicloTelemetry(true);
+        });
+
+        socket.on('switch_xrpl_node', async (payload) => {
+            const result = await trocarServidorManualmente(payload?.serverUrl || null);
+            socket.emit('xrpl_node_switched', result);
+            if (result.ok) {
+                io.emit('xrpl_node_health', result.nodeHealth);
+            }
+        });
+
+        socket.on('reset_session_accumulators', async () => {
+            const result = zerarAcumuladoresSessao();
+            socket.emit('session_accumulators_reset', result);
+            await executarCicloTelemetry(true).catch(() => null);
         });
     });
 
@@ -2954,6 +3161,87 @@ async function iniciarServidor() {
         return res.json({ ok: true, riskSummary: frame.riskSummary || null });
     });
 
+    app.post('/api/node/switch', async (req, res) => {
+        const result = await trocarServidorManualmente(req.body?.serverUrl || null);
+        if (!result.ok) {
+            return res.status(409).json(result);
+        }
+        return res.json(result);
+    });
+
+    app.post('/api/session/reset', async (_req, res) => {
+        const result = zerarAcumuladoresSessao();
+        await executarCicloTelemetry(true).catch(() => null);
+        return res.json(result);
+    });
+
+    app.get('/api/export', (req, res) => {
+        const format = String(req.query?.format || 'json').toLowerCase();
+        const snap = latestTelemetrySnapshot || {};
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+        const report = {
+            exportedAtIso: new Date().toISOString(),
+            utcDayKey: currentUtcDayKey,
+            serverUrl: engine.getCurrentServer(),
+            nodeHealth: engine.getNodeHealthSummary(),
+            metrics: {
+                midPrice: snap.midPrice ?? null,
+                bestBid: snap.bestBid ?? null,
+                bestAsk: snap.bestAsk ?? null,
+                spreadNominal: snap.spreadNominal ?? null,
+                spreadPercentual: snap.spreadPercentual ?? null,
+                vwap: snap.vwap ?? vwapAtual,
+                cvdRLUSD: snap.cvdRLUSD ?? cvdRLUSD,
+                cvd60s: snap.cvd60s ?? null,
+                obiTop5: snap.obiTop5 ?? null,
+                obiTop20: snap.obiTop20 ?? null
+            },
+            runtimeConfig,
+            dailySwings,
+            macroOnChain: macroOnChainState,
+            recentTrades: tradeHistory.slice(0, 15)
+        };
+
+        if (format === 'csv') {
+            const csvEscape = (val) => {
+                if (val === null || val === undefined) return '';
+                const s = String(val).replace(/"/g, '""');
+                return /[",\n\r]/.test(s) ? `"${s}"` : s;
+            };
+            const lines = [
+                'secao,chave,valor_1,valor_2,valor_3,valor_4',
+                ['META', 'exportedAtIso', report.exportedAtIso, report.utcDayKey, report.serverUrl, ''].map(csvEscape).join(','),
+                ['METRICAS', 'midPrice', report.metrics.midPrice, 'bestBid', report.metrics.bestBid, report.metrics.bestAsk].map(csvEscape).join(','),
+                ['METRICAS', 'vwap', report.metrics.vwap, 'cvdRLUSD', report.metrics.cvdRLUSD, report.metrics.spreadPercentual].map(csvEscape).join(','),
+                ['CONFIG', 'minSwingLegPct', runtimeConfig.minSwingLegPct, 'reversalConfirmPct', runtimeConfig.reversalConfirmPct, runtimeConfig.minCandles5mBetweenPivots].map(csvEscape).join(','),
+                ...dailySwings.map((sw, idx) => [
+                    'PIVOT_24H',
+                    idx + 1,
+                    sw.timeLabel || '',
+                    sw.kind || '',
+                    sw.price ?? '',
+                    sw.legMovePct ?? ''
+                ].map(csvEscape).join(',')),
+                ...tradeHistory.slice(0, 15).map((tr, idx) => [
+                    'TRADE',
+                    idx + 1,
+                    tr.horario || '',
+                    tr.side || '',
+                    tr.price ?? '',
+                    tr.amountRLUSD ?? ''
+                ].map(csvEscape).join(','))
+            ];
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+            res.setHeader('Content-Disposition', `attachment; filename="xrpl-telemetry-${stamp}.csv"`);
+            return res.send(lines.join('\n'));
+        }
+
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="xrpl-telemetry-${stamp}.json"`);
+        return res.send(JSON.stringify(report, null, 2));
+    });
+
     if (!IS_TEST_MOCK_MODE) {
         anexarListenersCliente();
         await assinarStreamsXRPL();
@@ -2962,6 +3250,7 @@ async function iniciarServidor() {
             atualizarContextoMacroOnChain(false).catch(() => { });
         }, 60000);
         lastLedgerClosedMs = Date.now();
+        let lastHighRttFailoverMs = Date.now();
 
         setInterval(async () => {
             const now = Date.now();
@@ -2969,9 +3258,25 @@ async function iniciarServidor() {
                 agendarReconexaoXRPL("SOCKET_DISCONNECTED_WATCHDOG");
                 return;
             }
-            if (!isReconnecting && now - lastLedgerClosedMs > 45000) {
+            if (!isReconnecting && now - lastLedgerClosedMs > (config.SILENT_LEDGER_TIMEOUT_MS || 45000)) {
                 await engine.disconnect();
-                agendarReconexaoXRPL("SILENT_LEDGER_TIMEOUT_45S");
+                agendarReconexaoXRPL("SILENT_LEDGER_TIMEOUT");
+                return;
+            }
+            const nodeSummary = engine.getNodeHealthSummary();
+            const activeRtt = Number(nodeSummary?.activeRttMs || 0);
+            const otherHealthyRtts = Array.isArray(nodeSummary?.nodes)
+                ? nodeSummary.nodes
+                    .filter(n => n && n.healthy && n.url !== nodeSummary.activeServer && Number.isFinite(Number(n.rttMs)))
+                    .map(n => Number(n.rttMs))
+                : [];
+            const bestAlternativeRtt = otherHealthyRtts.length > 0 ? Math.min(...otherHealthyRtts) : Infinity;
+
+            if (!isReconnecting && activeRtt > 900 && (bestAlternativeRtt + 250) < activeRtt && (now - lastHighRttFailoverMs) >= 60000) {
+                lastHighRttFailoverMs = now;
+                console.warn(`[LATENCIA ALTA] Nó ${engine.getCurrentServer()} (${activeRtt}ms) mais lento que alternativa (${bestAlternativeRtt}ms). Rotacionando...`);
+                await engine.disconnect();
+                agendarReconexaoXRPL("HIGH_RTT_FAILOVER");
                 return;
             }
             const { minIntervalMs } = getAdaptiveBookCadence();

@@ -522,13 +522,23 @@
         <div class="header"
             style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <h2>XRPL DEX TELEMETRY <span style="color: var(--text-secondary); font-weight: 400;">| XRP/RLUSD</span></h2>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span id="nodeRttBadge" class="mono"
                     style="font-size: 0.8em; padding: 3px 9px; border-radius: 999px; background: rgba(0, 180, 216, 0.12); border: 1px solid rgba(0, 180, 216, 0.35); color: var(--text-secondary);">WSS:
                     verificando...</span>
+                <button id="btnSwitchNode" type="button" class="mono"
+                    title="Alternar imediatamente para o próximo servidor WSS da XRPL"
+                    style="font-size: 0.76em; padding: 3px 9px; border-radius: 6px; background: rgba(0, 180, 216, 0.12); border: 1px solid rgba(0, 180, 216, 0.4); color: var(--text-primary); cursor: pointer;">TROCAR
+                    NÓ</button>
                 <button id="btnReplayStatus" type="button" class="mono"
                     title="Consultar frames gravados e reproduzir último quadro"
                     style="font-size: 0.78em; padding: 3px 9px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border); color: var(--text-primary); cursor: pointer;">REPLAY</button>
+                <button id="btnExportJson" type="button" class="mono"
+                    title="Baixar relatório completo da sessão em formato JSON"
+                    style="font-size: 0.76em; padding: 3px 9px; border-radius: 6px; background: rgba(0, 230, 118, 0.10); border: 1px solid rgba(0, 230, 118, 0.35); color: var(--text-primary); cursor: pointer;">JSON</button>
+                <button id="btnExportCsv" type="button" class="mono"
+                    title="Baixar planilha resumida da sessão em formato CSV"
+                    style="font-size: 0.76em; padding: 3px 9px; border-radius: 6px; background: rgba(0, 230, 118, 0.10); border: 1px solid rgba(0, 230, 118, 0.35); color: var(--text-primary); cursor: pointer;">CSV</button>
                 <div id="timestamp" class="mono" style="color: var(--text-secondary); font-size: 0.85em;">Aguardando
                     conexão...</div>
             </div>
@@ -1272,6 +1282,25 @@
                         código.</div>
                 </div>
             </div>
+            <div class="mono"
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(7, 10, 17, 0.55); border: 1px solid var(--glass-border); font-size: 0.74em;">
+                <span style="color: var(--text-secondary); font-weight: 700;">PERFIS RÁPIDOS:</span>
+                <button type="button" class="btn-volatility-preset" data-swing="0.70" data-confirm="0.18"
+                    data-candles="2" data-label="Scalp Curto"
+                    style="padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.14); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; cursor: pointer;">
+                    Scalp Curto (0.70% / 0.18% / 2v)
+                </button>
+                <button type="button" class="btn-volatility-preset" data-swing="1.20" data-confirm="0.25"
+                    data-candles="3" data-label="Padrão DEX"
+                    style="padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(0, 230, 118, 0.45); background: rgba(0, 230, 118, 0.14); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; cursor: pointer;">
+                    Padrão DEX (1.20% / 0.25% / 3v)
+                </button>
+                <button type="button" class="btn-volatility-preset" data-swing="2.00" data-confirm="0.45"
+                    data-candles="4" data-label="Alta Volatilidade"
+                    style="padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255, 159, 28, 0.5); background: rgba(255, 159, 28, 0.15); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; cursor: pointer;">
+                    Alta Volatilidade (2.00% / 0.45% / 4v)
+                </button>
+            </div>
             <div class="slippage-grid mono"
                 style="grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); align-items: end; gap: 12px; margin-top: 12px;">
                 <div>
@@ -1341,10 +1370,17 @@
                     <input id="cfgTelegramAlerts" type="checkbox">
                     <span>ENABLE_TELEGRAM_ALERTS</span>
                 </label>
-                <button id="btnApplyRuntimeConfig" type="button"
-                    style="margin-left: auto; padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(0, 180, 216, 0.5); background: rgba(0, 180, 216, 0.16); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-weight: 700; cursor: pointer;">
-                    APLICAR PARÂMETROS
-                </button>
+                <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button id="btnResetSessionAccumulators" type="button"
+                        title="Zera CVD acumulado, VWAP de sessão e histórico recente de trades sem apagar velas ou pivôs 24h"
+                        style="padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(255, 159, 28, 0.55); background: rgba(255, 159, 28, 0.14); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-weight: 700; cursor: pointer;">
+                        ZERAR CVD / VWAP
+                    </button>
+                    <button id="btnApplyRuntimeConfig" type="button"
+                        style="padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(0, 180, 216, 0.5); background: rgba(0, 180, 216, 0.16); color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-weight: 700; cursor: pointer;">
+                        APLICAR PARÂMETROS
+                    </button>
+                </div>
             </div>
             <div id="runtimeConfigStatus" class="mono"
                 style="font-size: 0.74em; color: var(--text-secondary); margin-top: 8px;">
@@ -2481,6 +2517,46 @@
                 });
             }
 
+            const btnSwitchNodeEl = document.getElementById('btnSwitchNode');
+            if (btnSwitchNodeEl) {
+                btnSwitchNodeEl.addEventListener('click', async () => {
+                    const prevLabel = btnSwitchNodeEl.innerText;
+                    btnSwitchNodeEl.disabled = true;
+                    btnSwitchNodeEl.innerText = 'TROCANDO...';
+                    try {
+                        const resp = await fetch('/api/node/switch', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({})
+                        });
+                        const data = await resp.json().catch(() => null);
+                        if (data && data.nodeHealth) {
+                            atualizarBadgeLatenciaWss(data.nodeHealth);
+                        } else {
+                            await sincronizarSaudeEReplay();
+                        }
+                    } catch (_) {
+                    } finally {
+                        btnSwitchNodeEl.disabled = false;
+                        btnSwitchNodeEl.innerText = prevLabel;
+                    }
+                });
+            }
+
+            const btnExportJsonEl = document.getElementById('btnExportJson');
+            if (btnExportJsonEl) {
+                btnExportJsonEl.addEventListener('click', () => {
+                    window.open('/api/export?format=json', '_blank');
+                });
+            }
+
+            const btnExportCsvEl = document.getElementById('btnExportCsv');
+            if (btnExportCsvEl) {
+                btnExportCsvEl.addEventListener('click', () => {
+                    window.open('/api/export?format=csv', '_blank');
+                });
+            }
+
             sincronizarSaudeEReplay();
             setInterval(sincronizarSaudeEReplay, 10000);
 
@@ -2527,18 +2603,20 @@
                     const sellSlip = data.slippageVenda;
 
                     if (buySlip.semLiquidezSuficiente) {
-                        document.getElementById('slippageBuyValue').innerText = 'Liquidez insuficiente no Top 15';
+                        document.getElementById('slippageBuyValue').innerText = 'Liquidez insuficiente no Top 20';
                         document.getElementById('slippageBuyValue').className = 'ask';
                     } else {
-                        document.getElementById('slippageBuyValue').innerText = '$' + buySlip.precoMedio.toFixed(5) + ' (Slippage: +' + buySlip.slippagePercent.toFixed(2) + '%)';
+                        const buyAvgPrice = Number(buySlip.precoMedio ?? buySlip.precoMedioExecutado ?? 0);
+                        document.getElementById('slippageBuyValue').innerText = '$' + buyAvgPrice.toFixed(5) + ' (Slippage: +' + Math.abs(Number(buySlip.slippagePercent ?? 0)).toFixed(2) + '%)';
                         document.getElementById('slippageBuyValue').className = buySlip.slippagePercent > 0.3 ? 'ask' : 'bid';
                     }
 
                     if (sellSlip.semLiquidezSuficiente) {
-                        document.getElementById('slippageSellValue').innerText = 'Liquidez insuficiente no Top 15';
+                        document.getElementById('slippageSellValue').innerText = 'Liquidez insuficiente no Top 20';
                         document.getElementById('slippageSellValue').className = 'ask';
                     } else {
-                        document.getElementById('slippageSellValue').innerText = '$' + sellSlip.precoMedio.toFixed(5) + ' (Slippage: -' + Math.abs(sellSlip.slippagePercent).toFixed(2) + '%)';
+                        const sellAvgPrice = Number(sellSlip.precoMedio ?? sellSlip.precoMedioExecutado ?? 0);
+                        document.getElementById('slippageSellValue').innerText = '$' + sellAvgPrice.toFixed(5) + ' (Slippage: -' + Math.abs(Number(sellSlip.slippagePercent ?? 0)).toFixed(2) + '%)';
                         document.getElementById('slippageSellValue').className = sellSlip.slippagePercent > 0.3 ? 'ask' : 'bid';
                     }
 
@@ -2772,8 +2850,9 @@
                         plainExpEl.innerText = radar.plainExplanation;
                     }
                     if (wallsMetaEl) {
-                        const bw = data.liquidityWalls?.bidWall;
-                        const aw = data.liquidityWalls?.askWall;
+                        const activeWalls = data.liquidityWalls || radar.liquidityWalls || window.lastWallsChartCache || {};
+                        const bw = activeWalls.bidWall;
+                        const aw = activeWalls.askWall;
                         const bwTxt = bw ? `$${Number(bw.price).toFixed(5)} ($${Number(bw.amountRlusd || 0).toFixed(0)})` : '---';
                         const awTxt = aw ? `$${Number(aw.price).toFixed(5)} ($${Number(aw.amountRlusd || 0).toFixed(0)})` : '---';
                         wallsMetaEl.innerText = `Paredes: Bid ${bwTxt} | Ask ${awTxt}`;
@@ -2847,10 +2926,10 @@
                     const qExReadEl = document.getElementById('quotaExecutionReadout');
                     const qTrigEl = document.getElementById('quotaTriggerReadout');
 
-                    const cfg = data.config || {};
-                    const minLegCfg = Number(cfg.minLegPct) || 1.20;
+                    const cfg = radar.runtimeConfig || window.latestRuntimeConfig || data.config || {};
+                    const minLegCfg = Number(cfg.minSwingLegPct ?? cfg.minLegPct) || 1.20;
                     const confirmCfg = Number(cfg.reversalConfirmPct) || 0.25;
-                    const minCandlesCfg = Number(cfg.minCandles5m) || 3;
+                    const minCandlesCfg = Number(cfg.minCandles5mBetweenPivots ?? cfg.minCandles5m) || 3;
                     const ofiThreshCfg = Number(cfg.ofiThreshold) || 0.55;
                     const emaFilterActive = Boolean(cfg.emaTrendFilter);
 
@@ -2863,7 +2942,8 @@
                     const legDevAbs = Math.abs(Number(radar.legMovePct ?? radar.moveFromLastPivotPct ?? 0));
                     const legProgressPct = Math.min(100, Math.round((legDevAbs / Math.max(0.05, minLegCfg)) * 100));
                     const candles5mCount = Number(radar.candles5mElapsed ?? 0);
-                    const obi5Ratio = Number(data.obi5 ?? 50) / 100;
+                    const obiTop5Buy = Number(data.obiTop5?.buyPercent ?? data.obi5 ?? 50);
+                    const obi5Ratio = (Number.isFinite(obiTop5Buy) ? obiTop5Buy : 50) / 100;
                     const cvd60Val = Number(data.cvd60s || 0);
                     const midPx = Number(data.midPrice || 0);
 
@@ -3322,13 +3402,63 @@
                 });
             }
 
+            document.querySelectorAll('.btn-volatility-preset').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const swing = parseFloat(btn.getAttribute('data-swing'));
+                    const confirm = parseFloat(btn.getAttribute('data-confirm'));
+                    const candles = parseInt(btn.getAttribute('data-candles'), 10);
+                    const presetName = btn.getAttribute('data-label') || 'Preset';
+
+                    const elSwing = document.getElementById('cfgMinSwingPct');
+                    const elConfirm = document.getElementById('cfgConfirmPct');
+                    const elCandles = document.getElementById('cfgMinCandles5m');
+                    if (elSwing && Number.isFinite(swing)) elSwing.value = swing.toFixed(2);
+                    if (elConfirm && Number.isFinite(confirm)) elConfirm.value = confirm.toFixed(2);
+                    if (elCandles && Number.isFinite(candles)) elCandles.value = String(candles);
+
+                    const stEl = document.getElementById('runtimeConfigStatus');
+                    if (stEl) {
+                        stEl.innerText = `Aplicando perfil ${presetName}...`;
+                    }
+                    btnApplyRuntimeConfig?.click();
+                });
+            });
+
+            const btnResetSessionEl = document.getElementById('btnResetSessionAccumulators');
+            if (btnResetSessionEl) {
+                btnResetSessionEl.addEventListener('click', async () => {
+                    const prevLabel = btnResetSessionEl.innerText;
+                    btnResetSessionEl.disabled = true;
+                    btnResetSessionEl.innerText = 'ZERANDO...';
+                    try {
+                        await fetch('/api/session/reset', { method: 'POST' });
+                        clientTradeHistoryCache = [];
+                        renderizarTabelaTape();
+                        atualizarCardCVD(0);
+                        const vwapEl = document.getElementById('vwapValue');
+                        if (vwapEl) vwapEl.innerText = '$0.00000';
+                        const stEl = document.getElementById('runtimeConfigStatus');
+                        if (stEl) {
+                            stEl.innerText = 'Acumuladores CVD e VWAP zerados com sucesso.';
+                        }
+                    } catch (_) {
+                    } finally {
+                        btnResetSessionEl.disabled = false;
+                        btnResetSessionEl.innerText = prevLabel;
+                    }
+                });
+            }
+
             socket.on('telemetry_storage_stats', (stats) => {
                 atualizarResumoArmazenamentoUI(stats);
             });
 
             socket.on('runtime_config_state', (payload) => {
                 if (!payload) return;
-                if (payload.config) preencherInputsConfig(payload.config);
+                if (payload.config) {
+                    window.latestRuntimeConfig = payload.config;
+                    preencherInputsConfig(payload.config);
+                }
                 if (payload.storageStats) atualizarResumoArmazenamentoUI(payload.storageStats);
                 renderizarDailySwingsServidor(payload.dailySwings || [], payload.utcDayKey || null, null, {
                     macroRadar: payload.macroRadar || null,

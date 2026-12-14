@@ -291,4 +291,48 @@ test.describe('2. Auditoria Ponta a Ponta da Interface & Console (Playwright)', 
       expect(orphanTmp).toEqual([]);
     }
   });
+
+  test('Valida Hot-Swap WSS, Reset de Acumuladores, Presets de Volatilidade e Exportação JSON/CSV', async ({ page, request }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.locator('#btnSwitchNode')).toBeVisible();
+    await expect(page.locator('#btnExportJson')).toBeVisible();
+    await expect(page.locator('#btnExportCsv')).toBeVisible();
+    await expect(page.locator('#btnResetSessionAccumulators')).toBeVisible();
+
+    const switchRes = await request.post('/api/node/switch', { data: {} });
+    expect(switchRes.status()).toBe(200);
+    const switchJson = await switchRes.json();
+    expect(switchJson.ok).toBe(true);
+    expect(typeof switchJson.serverUrl).toBe('string');
+
+    await page.click('.btn-volatility-preset[data-label="Scalp Curto"]');
+    await expect(page.locator('#cfgMinSwingPct')).toHaveValue('0.70');
+    await expect(page.locator('#cfgConfirmPct')).toHaveValue('0.18');
+    await expect(page.locator('#cfgMinCandles5m')).toHaveValue('2');
+
+    const resetRes = await request.post('/api/session/reset');
+    expect(resetRes.status()).toBe(200);
+    const resetJson = await resetRes.json();
+    expect(resetJson.ok).toBe(true);
+    expect(resetJson.cvdRLUSD).toBe(0);
+    expect(resetJson.vwapAtual).toBe(0);
+
+    const exportJsonRes = await request.get('/api/export?format=json');
+    expect(exportJsonRes.status()).toBe(200);
+    const exportReport = JSON.parse(await exportJsonRes.text());
+    expect(exportReport.metrics).toBeTruthy();
+    expect(exportReport.runtimeConfig).toBeTruthy();
+    expect(Array.isArray(exportReport.dailySwings)).toBe(true);
+
+    const exportCsvRes = await request.get('/api/export?format=csv');
+    expect(exportCsvRes.status()).toBe(200);
+    const csvText = await exportCsvRes.text();
+    expect(csvText).toContain('secao,chave,valor_1,valor_2,valor_3,valor_4');
+    expect(csvText).toContain('METRICAS,midPrice');
+
+    expect(pageErrors, `Erros na página: ${pageErrors.join(' | ')}`).toEqual([]);
+  });
 });

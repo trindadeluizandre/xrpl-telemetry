@@ -201,3 +201,22 @@ describe('Motor de Telemetria XRPL - Testes Unitários', () => {
     assert.equal(neutralWait.quotaAllocationPct, 0);
   });
 });
+
+require('node:test').test('XRPLEngine.switchToServer alterna e registra nós WSS corretamente', async () => {
+  const XRPLEngine = require('../engine');
+  const eng = new XRPLEngine();
+  const initialServer = eng.getCurrentServer();
+  assert.ok(typeof initialServer === 'string' && initialServer.startsWith('wss://'));
+
+  const rotated = await eng.switchToServer();
+  assert.ok(typeof rotated === 'string' && rotated.startsWith('wss://'));
+  if (eng.servers.length > 1) {
+    assert.notEqual(rotated, initialServer);
+  }
+
+  const customUrl = 'wss://xrpl.ws';
+  const selected = await eng.switchToServer(customUrl);
+  assert.equal(selected, customUrl);
+  assert.equal(eng.getCurrentServer(), customUrl);
+  assert.ok(eng.serverMetrics.has(customUrl));
+});
